@@ -33,17 +33,24 @@ assert.equal((await call('GET', '/admin/state', null, { 'x-admin-pin': '0000' })
 // Hráči
 let r = await call('POST', '/admin/players', { players: [
   { name: 'Mario', saladNum: 1 }, { name: 'Jana', saladNum: 2 }, { name: 'Peter', saladNum: 3 },
-] }, A);
+], spectators: [{ name: 'Babka' }, { name: '' }] }, A);
 assert.equal(r.status, 200);
 assert.equal((await call('POST', '/admin/players', { players: [{ name: 'A', saladNum: 1 }, { name: 'B', saladNum: 1 }] }, A)).status, 400);
 const [mario, jana, peter] = r.data.meta.players;
+const [babka] = r.data.meta.spectators;
+assert.equal(r.data.meta.spectators.length, 1, 'prázdne meno diváka sa ignoruje');
+assert.equal((await call('POST', '/admin/players', { players: [{ name: 'Mario', saladNum: 1 }, { name: 'Jana', saladNum: 2 }], spectators: [{ name: 'mario' }] }, A)).status, 400, 'duplicitné meno');
+assert.equal((await call('POST', '/spectator', { name: 'Votrelec' })).status, 404, 'diváci sa nepridávajú sami');
 
 // Prihlásenie
 const tM = (await call('POST', '/claim', { playerId: mario.id })).data.token;
 assert.equal((await call('POST', '/claim', { playerId: mario.id })).status, 409);
 const tJ = (await call('POST', '/claim', { playerId: jana.id })).data.token;
 const tP = (await call('POST', '/claim', { playerId: peter.id })).data.token;
-const tS = (await call('POST', '/spectator', { name: 'Babka' })).data.token;
+const tS = (await call('POST', '/claim', { playerId: babka.id })).data.token;
+r = await call('GET', '/state', null, { 'x-token': tS });
+assert.equal(r.data.me.kind, 'spectator');
+assert.equal(r.data.players.filter((p) => p.spectator).length, 1);
 
 const submit = (t, scores) => call('POST', '/submit', { scores }, { 'x-token': t });
 
@@ -115,7 +122,7 @@ r = await call('GET', '/state', null, { 'x-token': tM2 });
 assert.equal(r.data.status, 'open');
 assert.equal(r.data.me, null);
 assert.equal(r.data.submittedCount, 0);
-assert.equal(r.data.players.length, 3);
+assert.equal(r.data.players.length, 4); // 3 hráči + divák
 const tM3 = (await call('POST', '/claim', { playerId: mario.id })).data.token;
 assert.equal((await submit(tM3, { 1: 5, 2: 5, 3: 5 })).status, 200, 'po reštarte sa dá hodnotiť znova');
 
@@ -123,7 +130,7 @@ assert.equal((await submit(tM3, { 1: 5, 2: 5, 3: 5 })).status, 200, 'po reštart
 await call('POST', '/admin/reset', { keepPlayers: true }, A);
 r = await call('GET', '/state');
 assert.equal(r.data.status, 'setup');
-assert.equal(r.data.players.length, 3);
+assert.equal(r.data.players.length, 4); // 3 hráči + divák
 assert.ok(r.data.players.every((p) => !p.claimed));
 
 console.log('Všetky testy prešli ✓');

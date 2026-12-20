@@ -128,20 +128,13 @@
 
   function playerChoose() {
     const s = pState;
-    if (document.activeElement && document.activeElement.id === 'spectName') return; // nerušiť písanie mena
     const names = shuffled(s.players).map((p) =>
-      `<button data-claim="${p.id}" class="${p.claimed ? 'taken' : ''}" ${p.claimed ? 'disabled' : ''}>${esc(p.name)}${p.claimed ? '<br><span class="small">už prihlásený</span>' : ''}</button>`).join('');
+      `<button data-claim="${p.id}" class="${p.claimed ? 'taken' : ''}" ${p.claimed ? 'disabled' : ''}>${p.spectator ? '👀 ' : ''}${esc(p.name)}${p.claimed ? '<br><span class="small">už prihlásený</span>' : ''}</button>`).join('');
     app.innerHTML = `
       <div class="card">
         <h2>Kto si?</h2>
-        ${s.players.length ? `<p class="muted small">Ak si priniesol šalát, vyber svoje meno.</p><div class="names">${names}</div>`
+        ${s.players.length ? `<p class="muted small">Vyber svoje meno. 👀 sú diváci, ktorí šalát nepriniesli. Ak tu nie si, ozvi sa organizátorovi.</p><div class="names">${names}</div>`
           : '<p class="muted">Organizátor ešte nezadal hráčov.</p>'}
-      </div>
-      <div class="card">
-        <h2>Som divák</h2>
-        <p class="muted small">Šalát si nepriniesol, ale chceš hodnotiť.</p>
-        <div class="row"><input id="spectName" type="text" class="grow" placeholder="Tvoje meno" maxlength="40" autocomplete="off">
-        <button id="spectBtn">Pokračovať</button></div>
       </div>
       <div class="card">
         <h2>📺 Televízor</h2>
@@ -159,21 +152,6 @@
       pLastJson = '';
       playerLoad();
     }));
-    const go = async () => {
-      const input = document.getElementById('spectName');
-      const name = input.value.trim();
-      if (!name) return toast('Zadaj meno.', true);
-      document.getElementById('spectBtn').disabled = true;
-      try {
-        const { token } = await api('POST', '/spectator', { name });
-        localStorage.setItem(TOKEN_KEY, token);
-        input.blur();
-        pLastJson = '';
-        playerLoad();
-      } catch (e) { toast(e.message, true); document.getElementById('spectBtn').disabled = false; }
-    };
-    document.getElementById('spectBtn').addEventListener('click', go);
-    document.getElementById('spectName').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     document.getElementById('tvBtn').addEventListener('click', () => { localStorage.setItem(TV_KEY, '1'); start(); });
   }
 
@@ -458,8 +436,8 @@
     const rows = progress.map((p) => `<tr>
         <td>${p.kind === 'spectator' ? '👀 ' : ''}${esc(p.name)}${p.saladNum ? ` <span class="muted small">(č. ${p.saladNum})</span>` : ''}</td>
         <td>${p.submitted ? '<span class="pill ok">odoslané</span>' : p.claimed ? '<span class="pill wait">hodnotí</span>' : '<span class="pill off">neprihlásený</span>'}</td>
-        <td style="text-align:right">${p.kind === 'player' && p.claimed ? `<button class="secondary small" data-unlock="${p.id}" title="Uvoľní meno, aby sa dalo prihlásiť z iného telefónu. Známky ostanú.">Odomknúť</button>` : ''}
-          ${p.kind === 'spectator' ? `<button class="secondary small" data-rmspect="${p.id}">Odstrániť</button>` : ''}</td>
+        <td style="text-align:right">${p.claimed ? `<button class="secondary small" data-unlock="${p.id}" title="Uvoľní meno, aby sa dalo prihlásiť z iného telefónu. Známky ostanú.">Odomknúť</button>` : ''}
+</td>
       </tr>`).join('');
     document.getElementById('a-progress').innerHTML = `
       <h2>Kto už odoslal</h2>
@@ -490,14 +468,19 @@
     const rows = (meta.players.length ? meta.players : [{ id: '', name: '', saladNum: 1 }]).map(editorRow).join('');
     document.getElementById('a-editor').innerHTML = `
       <h2>Hráči a šaláty</h2>
-      <p class="muted small">Každý, kto priniesol šalát, a číslo jeho šalátu. Diváci sa pridajú sami cez QR kód.</p>
+      <p class="muted small">Každý, kto priniesol šalát, a číslo jeho šalátu.</p>
       <table id="edTable"><tr><th>Meno</th><th>Číslo šalátu</th><th></th></tr>${rows}</table>
-      <div class="row" style="margin-top:10px">
-        <button class="secondary" id="edAdd">+ Pridať hráča</button>
-        <button id="edSave" class="grow">Uložiť hráčov</button>
-      </div>
+      <button class="secondary" id="edAdd" style="margin-top:10px">+ Pridať hráča</button>
+      <h2 style="margin-top:18px">👀 Diváci</h2>
+      <p class="muted small">Hodnotia všetky šaláty, ale žiadny nepriniesli. Ich hlas má rovnakú váhu.</p>
+      <table id="spTable"><tr><th>Meno</th><th></th></tr>${(meta.spectators || []).map(spectRow).join('')}</table>
+      <button class="secondary" id="spAdd" style="margin-top:10px">+ Pridať diváka</button>
+      <button id="edSave" class="big" style="margin-top:16px">Uložiť hráčov a divákov</button>
       ${meta.status !== 'setup' ? '<p class="small muted">Pozor: súťaž už beží. Odstránením hráča sa zmažú aj jeho známky.</p>' : ''}`;
   }
+  const spectRow = (p) => `<tr data-sid="${esc(p.id)}">
+      <td><input type="text" class="sp-name" value="${esc(p.name)}" placeholder="Meno diváka" maxlength="40"></td>
+      <td style="width:1%"><button class="secondary ed-del" title="Odstrániť">✕</button></td></tr>`;
   const editorRow = (p) => `<tr data-id="${esc(p.id)}">
       <td><input type="text" class="ed-name" value="${esc(p.name)}" placeholder="Meno" maxlength="40"></td>
       <td class="n"><input type="number" class="ed-num" value="${esc(p.saladNum)}" min="1" max="99" inputmode="numeric"></td>
@@ -510,7 +493,6 @@
     };
     app.querySelectorAll('[data-status]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/status', { status: b.dataset.status }))));
     app.querySelectorAll('[data-unlock]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/unlock', { voterId: b.dataset.unlock }), 'Meno je odomknuté.')));
-    app.querySelectorAll('[data-rmspect]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/remove-spectator', { voterId: b.dataset.rmspect }))));
     app.querySelectorAll('[data-reset]').forEach((b) => (b.onclick = () => {
       const kind = b.dataset.reset;
       if (resetArmed !== kind) { resetArmed = kind; adminRender(); setTimeout(() => { resetArmed = false; if (aState) adminRender(); }, 4000); return; }
@@ -532,14 +514,23 @@
       const names = ed.querySelectorAll('.ed-name');
       names[names.length - 1].focus();
     };
+    document.getElementById('spAdd').onclick = () => {
+      document.getElementById('spTable').insertAdjacentHTML('beforeend', spectRow({ id: '', name: '' }));
+      editorDirty = true;
+      const names = ed.querySelectorAll('.sp-name');
+      names[names.length - 1].focus();
+    };
     document.getElementById('edSave').onclick = async () => {
       const players = [...ed.querySelectorAll('tr[data-id]')]
         .map((tr) => ({ id: tr.dataset.id || undefined, name: tr.querySelector('.ed-name').value, saladNum: Number(tr.querySelector('.ed-num').value) }))
         .filter((p) => p.name.trim());
+      const spectators = [...ed.querySelectorAll('tr[data-sid]')]
+        .map((tr) => ({ id: tr.dataset.sid || undefined, name: tr.querySelector('.sp-name').value }))
+        .filter((p) => p.name.trim());
       try {
-        await adminApi('POST', '/players', { players });
+        await adminApi('POST', '/players', { players, spectators });
         editorDirty = false;
-        toast('Hráči uložení.');
+        toast('Hráči a diváci uložení.');
       } catch (e) { toast(e.message, true); }
       adminLoad();
     };
