@@ -133,14 +133,22 @@
 
   function playerChoose() {
     const s = pState;
-    const names = shuffled(s.players).map((p) =>
-      `<button data-claim="${p.id}" class="${p.claimed ? 'taken' : ''}" ${p.claimed ? 'disabled' : ''}>${p.spectator ? '👀 ' : ''}${esc(p.name)}${p.claimed ? '<br><span class="small">už prihlásený</span>' : ''}</button>`).join('');
+    const btn = (p) =>
+      `<button data-claim="${p.id}" class="${p.spectator ? 'spect' : ''} ${p.claimed ? 'taken' : ''}" ${p.claimed ? 'disabled' : ''}>${esc(p.name)}${p.claimed ? '<br><span class="small">už prihlásený</span>' : ''}</button>`;
+    const parts = shuffled(s.players.filter((p) => !p.spectator)).map(btn).join('');
+    const specs = shuffled(s.players.filter((p) => p.spectator)).map(btn).join('');
     app.innerHTML = `
       <div class="card">
-        <h2>Kto si?</h2>
-        ${s.players.length ? `<p class="muted small">Vyber svoje meno. 👀 sú diváci, ktorí šalát nepriniesli. Ak tu nie si, ozvi sa organizátorovi.</p><div class="names">${names}</div>`
-          : '<p class="muted">Organizátor ešte nezadal hráčov.</p>'}
+        <h2>🧑‍🍳 Účastníci</h2>
+        ${parts ? `<p class="muted small">Priniesol si šalát? Vyber svoje meno.</p><div class="names">${parts}</div>`
+          : '<p class="muted">Organizátor ešte nezadal účastníkov.</p>'}
       </div>
+      ${specs ? `<div class="card">
+        <h2>👀 Diváci</h2>
+        <p class="muted small">Šalát si nepriniesol, ale hodnotíš? Vyber svoje meno.</p>
+        <div class="names">${specs}</div>
+      </div>` : ''}
+      <p class="muted small center">Nevidíš svoje meno? Ozvi sa organizátorovi.</p>
       <div class="card">
         <h2>📺 Televízor</h2>
         <p class="muted small">Pre obrazovku, na ktorej sa na konci ukážu výsledky. Nehodnotí.</p>

@@ -263,3 +263,5 @@ code { background: #f3ede3; padding: 1px 5px; border-radius: 5px; font-size: .9e
 @keyframes twinkle { 0%, 55% { opacity: 1; } 100% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .lights .bulb { animation: none; } }
 main { padding-top: 44px; }
+.names button.spect { background: #8a5a14; background: linear-gradient(135deg, #a8741f, #8a5a14); }
+.names button.spect.taken, .names button.taken { background: #ddd; color: #888; }
