@@ -349,10 +349,10 @@
         return;
       }
       app.innerHTML = `
-        ${winner ? `<div class="winner">🏆 Víťaz: Šalát č. ${winner.saladNum} – ${esc(winner.author)} 🏆</div>` : ''}
+        ${winner ? `<div class="winner">🥇 Víťaz: Šalát č. ${winner.saladNum} – ${esc(winner.author)} 🥇</div>` : ''}
         ${resultsHtml(s.reveal, total, { present: true, showLeft: false })}
         <div class="row" style="justify-content:center;margin-top:18px">
-          ${!done ? `<button id="tvNext" class="tv-btn">${nextPlace === 1 ? '🏆 Odhaliť víťaza' : '🎁 Odhaliť ' + nextPlace + '. miesto'}</button>` : ''}
+          ${!done ? `<button id="tvNext" class="tv-btn">${nextPlace === 1 ? '🥇 Odhaliť víťaza' : '🎁 Odhaliť ' + nextPlace + '. miesto'}</button>` : ''}
           ${done && s.matrix ? '<button id="tvMx" class="tv-btn" style="background:var(--green)">📊 Celkový prehľad</button>' : ''}
           <button id="tvBack" class="secondary">↩︎ Späť o krok</button>
         </div>`;
