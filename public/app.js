@@ -70,8 +70,8 @@
     if (!m) return '';
     const head = m.salads.map((c) => `<th class="c"><div class="mx-num">${c.saladNum}</div><div class="mx-author">${esc(c.author)}</div></th>`).join('');
     const rows = m.rows.map((r) => `<tr><th class="mx-name">${r.kind === 'spectator' ? '👀 ' : ''}${esc(r.name)}</th>${m.salads.map((c) => {
-      if (c.saladNum === r.saladNum) return '<td class="c mx-own" title="Vlastný šalát">–</td>';
       const v = r.scores[c.saladNum];
+      if (c.saladNum === r.saladNum) return `<td class="c mx-own" title="Vlastný šalát – nepočíta sa do bodov">${v ?? '–'}</td>`;
       return `<td class="c ${v === 10 ? 'mx-ten' : ''}">${v ?? ''}</td>`;
     }).join('')}</tr>`).join('');
     const totals = m.salads.map((c) => `<td class="c"><strong>${c.total ?? ''}</strong></td>`).join('');
@@ -80,7 +80,8 @@
       <thead><tr><th class="mx-name">Hodnotiteľ / Šalát</th>${head}</tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr><th class="mx-name">Spolu bodov</th>${totals}</tr><tr><th class="mx-name">Miesto</th>${places}</tr></tfoot>
-    </table></div>`;
+    </table></div>
+    <p class="mx-legend"><span class="mx-own-key">7</span> hodnotenie vlastného šalátu, do bodov sa nepočíta · <span class="mx-ten-key">10</span> desiatka</p>`;
   }
 
   // =====================================================================
@@ -182,7 +183,7 @@
     if (s.mySubmitted) { draft = null; return playerSubmitted(); }
     if (draft === null) draft = {};
 
-    const mine = s.salads.filter((n) => n !== s.me.saladNum);
+    const mine = s.salads; // hodnotí sa aj vlastný šalát, do bodov sa nepočíta
     const done = mine.filter((n) => draft[n]).length;
     const complete = done === mine.length && mine.length > 0;
     const banner = s.status === 'setup'
@@ -200,7 +201,7 @@
       ${banner}
       <div class="card sticky-progress">
         <div class="row"><strong class="grow">Vybrané ${done} z ${mine.length}</strong>
-        ${s.me.saladNum ? `<span class="muted small">Tvoj šalát: č. ${s.me.saladNum}</span>` : ''}</div>
+</div>
         <div class="progress" style="margin-top:8px"><div style="width:${mine.length ? (done / mine.length) * 100 : 0}%"></div></div>
       </div>
       ${cards}

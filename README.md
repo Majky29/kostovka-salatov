@@ -7,7 +7,7 @@ odhaľuje poradie od posledného miesta až po víťaza.
 ## Pravidlá zabudované v aplikácii
 - Organizátor zadá hráčov (tých, čo priniesli šalát) a číslo ich šalátu.
 - Diváci sa pridajú sami („Som divák“) a ich hlas má rovnakú váhu.
-- Vlastný šalát sa hodnotiť nedá.
+- Hodnotí sa aj vlastný šalát (pre zábavu), do bodov sa však nepočíta. V celkovom prehľade je farebne zvýraznený.
 - Hráč ohodnotí všetky šaláty a hodnotenie **odošle** (s potvrdením). Odoslané hodnotenie platí a nedá sa zmeniť.
 - Poradie mien na úvodnej stránke je pri každom načítaní náhodné.
 - Organizátor môže súťaž **reštartovať**: známky aj prihlásenia sa zmažú, hráči ostanú a všetci hodnotia odznova.

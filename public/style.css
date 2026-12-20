@@ -205,7 +205,14 @@ body.tv-mode::before { opacity: .09; animation: snow 60s linear infinite; }
 .mx thead .mx-name { background: #f6f0e6; font-size: .8rem; color: var(--muted); }
 .mx-num { font-weight: 800; color: var(--red); font-size: 1.05rem; }
 .mx-author { font-size: .75rem; color: var(--muted); font-weight: 500; }
-.mx-own { color: #bbb; background: repeating-linear-gradient(45deg, #faf7f2 0 6px, #f2ece2 6px 12px); }
+.mx-own, .mx-own-key {
+  color: #5b3f8c; font-weight: 700; font-style: italic; text-decoration: line-through; text-decoration-color: rgba(91,63,140,.55);
+  background: repeating-linear-gradient(45deg, #efe8fa 0 6px, #e5dbf5 6px 12px);
+}
+.mx-ten-key { background: #fff1c2; font-weight: 800; }
+.mx-own-key, .mx-ten-key { display: inline-block; padding: 1px 8px; border-radius: 6px; margin: 0 4px 0 0; }
+.mx-legend { font-size: .85rem; color: var(--muted); margin: 8px 2px 0; }
+.present-mx .mx-legend { font-size: 1.05rem; }
 .mx-ten { background: #fff1c2; font-weight: 800; }
 .mx tfoot th, .mx tfoot td { background: #eef7f1; border-bottom: 0; }
 .mx tfoot tr:first-child td, .mx tfoot tr:first-child th { border-top: 2px solid #bfe0cb; }

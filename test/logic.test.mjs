@@ -48,20 +48,20 @@ const tS = (await call('POST', '/spectator', { name: 'Babka' })).data.token;
 const submit = (t, scores) => call('POST', '/submit', { scores }, { 'x-token': t });
 
 // Odoslanie pred štartom nejde
-assert.equal((await submit(tM, { 2: 8, 3: 8 })).status, 409);
+assert.equal((await submit(tM, { 1: 5, 2: 8, 3: 8 })).status, 409);
 await call('POST', '/admin/status', { status: 'open' }, A);
 
-assert.equal((await submit(tM, { 2: 8 })).status, 400, 'chýba známka');
-assert.equal((await submit(tM, { 2: 11, 3: 5 })).status, 400, 'známka mimo rozsah');
+assert.equal((await submit(tM, { 2: 8, 3: 8 })).status, 400, 'chýba známka vlastného šalátu');
+assert.equal((await submit(tM, { 1: 5, 2: 11, 3: 5 })).status, 400, 'známka mimo rozsah');
 r = await call('GET', '/state', null, { 'x-token': tM });
 assert.equal(r.data.mySubmitted, false);
-assert.equal((await submit(tM, { 1: 10, 2: 8, 3: 8 })).status, 200); // vlastný šalát sa ignoruje
-assert.equal((await submit(tM, { 2: 1, 3: 1 })).status, 409, 'odoslané hodnotenie sa nedá zmeniť');
-await submit(tJ, { 1: 9, 3: 7 });
-await submit(tP, { 1: 7, 2: 10 });
+assert.equal((await submit(tM, { 1: 1, 2: 8, 3: 8 })).status, 200); // vlastný šalát hodnotí, ale nepočíta sa
+assert.equal((await submit(tM, { 1: 1, 2: 1, 3: 1 })).status, 409, 'odoslané hodnotenie sa nedá zmeniť');
+assert.equal((await submit(tJ, { 1: 9, 2: 1, 3: 7 })).status, 200);
+assert.equal((await submit(tP, { 1: 7, 2: 10, 3: 10 })).status, 200);
 
 r = await call('GET', '/state', null, { 'x-token': tM });
-assert.deepEqual(r.data.myScores, { 2: 8, 3: 8 });
+assert.deepEqual(r.data.myScores, { 1: 1, 2: 8, 3: 8 });
 assert.equal(r.data.mySubmitted, true);
 assert.equal(r.data.me.name, 'Mario');
 assert.equal(r.data.submittedCount, 3);
@@ -80,7 +80,7 @@ assert.equal((await call('POST', '/reveal', { step: 1 })).status, 409);
 
 // Súčty: šalát 1 (Mario) = 9+7+8 = 24, šalát 2 (Jana) = 8+10+6 = 24, šalát 3 (Peter) = 8+7+10 = 25
 await call('POST', '/admin/status', { status: 'closed' }, A);
-assert.equal((await submit(tM, { 2: 1, 3: 1 })).status, 409, 'po uzavretí sa neodosiela');
+assert.equal((await submit(tM, { 1: 1, 2: 1, 3: 1 })).status, 409, 'po uzavretí sa neodosiela');
 r = await call('GET', '/admin/state', null, A);
 const res = r.data.results;
 // Remíza 24: Jana má desiatku, Mario nie -> Jana 2. miesto
@@ -90,6 +90,7 @@ assert.deepEqual(res.map((x) => x.min), [7, 6, 7]);
 assert.deepEqual(r.data.matrix.salads.map((x) => [x.saladNum, x.total]), [[1, 24], [2, 24], [3, 25]]);
 assert.deepEqual(r.data.matrix.rows.map((x) => x.name), ['Mario', 'Jana', 'Peter', 'Babka']);
 assert.deepEqual(r.data.matrix.rows[3].scores, { 1: 8, 2: 6, 3: 10 });
+assert.equal(r.data.matrix.rows[0].scores[1], 1, 'vlastná známka je v prehľade');
 
 // Postupné odhalenie na televízore
 await call('POST', '/reveal', { step: 1 });
@@ -106,7 +107,7 @@ assert.equal(r.data.matrix.rows.length, 4);
 await call('POST', '/admin/unlock', { voterId: mario.id }, A);
 assert.equal((await call('GET', '/state', null, { 'x-token': tM })).data.me, null);
 const tM2 = (await call('POST', '/claim', { playerId: mario.id })).data.token;
-assert.deepEqual((await call('GET', '/state', null, { 'x-token': tM2 })).data.myScores, { 2: 8, 3: 8 });
+assert.deepEqual((await call('GET', '/state', null, { 'x-token': tM2 })).data.myScores, { 1: 1, 2: 8, 3: 8 });
 
 // Reštart: hráči ostanú, známky a prihlásenia zmiznú, hodnotenie je otvorené
 await call('POST', '/admin/restart', null, A);
@@ -116,7 +117,7 @@ assert.equal(r.data.me, null);
 assert.equal(r.data.submittedCount, 0);
 assert.equal(r.data.players.length, 3);
 const tM3 = (await call('POST', '/claim', { playerId: mario.id })).data.token;
-assert.equal((await submit(tM3, { 2: 5, 3: 5 })).status, 200, 'po reštarte sa dá hodnotiť znova');
+assert.equal((await submit(tM3, { 1: 5, 2: 5, 3: 5 })).status, 200, 'po reštarte sa dá hodnotiť znova');
 
 // Reset so zachovaním hráčov
 await call('POST', '/admin/reset', { keepPlayers: true }, A);
