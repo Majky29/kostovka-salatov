@@ -48,12 +48,15 @@
     return `<img src="${qr.createDataURL(cell || 8, 2)}" alt="QR kód s odkazom na koštovku">`;
   }
 
+  // Medaily pre stupne víťazov, ostatné miesta číslom.
+  const placeIcon = (place) => (place >= 1 && place <= 3 ? ['🥇', '🥈', '🥉'][place - 1] : place + '.');
+
   // Výsledková tabuľka: rows sú odhalené miesta (od víťaza nadol).
   function resultsHtml(rows, total, opts = {}) {
     const sorted = [...rows].sort((a, b) => a.place - b.place);
     const items = sorted.map((r) => `
       <div class="res p${r.place}">
-        <div class="place">${r.place === 1 ? '🏆' : r.place + '.'}</div>
+        <div class="place">${placeIcon(r.place)}</div>
         <div class="num">${r.saladNum}</div>
         <div class="grow">
           <div class="res-title">Šalát č. ${r.saladNum} – ${esc(r.author)}</div>
@@ -77,7 +80,7 @@
       return `<td class="c ${v === 10 ? 'mx-ten' : ''}">${v ?? ''}</td>`;
     }).join('')}</tr>`).join('');
     const totals = m.salads.map((c) => `<td class="c"><strong>${c.total ?? ''}</strong></td>`).join('');
-    const places = m.salads.map((c) => `<td class="c">${c.place === 1 ? '🏆' : (c.place ?? '') + '.'}</td>`).join('');
+    const places = m.salads.map((c) => `<td class="c">${c.place ? placeIcon(c.place) : ''}</td>`).join('');
     return `<div class="mx-wrap"><table class="mx">
       <thead><tr><th class="mx-name">Hodnotiteľ / Šalát</th>${head}</tr></thead>
       <tbody>${rows}</tbody>
