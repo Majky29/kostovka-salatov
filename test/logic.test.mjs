@@ -156,4 +156,24 @@ assert.equal(r.data.status, 'setup');
 assert.equal(r.data.players.length, 4); // 3 hráči + divák
 assert.ok(r.data.players.every((p) => !p.claimed));
 
+// História
+assert.deepEqual((await call('GET', '/history')).data.history, []);
+assert.equal((await call('POST', '/admin/history', { history: [{ year: 2024, entries: [] }, { year: 2024, entries: [] }] }, A)).status, 400);
+assert.equal((await call('POST', '/admin/history', { history: [{ year: 2023, entries: [{ name: 'X', points: 'abc' }] }] }, A)).status, 400);
+r = await call('POST', '/admin/history', { history: [
+  { year: 2024, entries: [{ name: 'Jana', points: '' }, { name: 'Peter' }, { name: '  ' }] },
+  { year: 2025, entries: [{ name: 'Mario', points: 40 }, { name: 'Jana', points: 35 }] },
+] }, A);
+assert.deepEqual(r.data.history.map((h) => h.year), [2025, 2024]);
+assert.deepEqual(r.data.history[1].entries, [{ name: 'Jana', points: null }, { name: 'Peter', points: null }]);
+assert.equal((await call('POST', '/admin/history-save-current', { year: 2026 }, A)).status, 409, 'súťaž nie je uzavretá');
+await call('POST', '/admin/players', { players: [{ name: 'A', saladNum: 1 }, { name: 'B', saladNum: 2 }] }, A);
+await call('POST', '/admin/status', { status: 'open' }, A);
+await call('POST', '/admin/status', { status: 'closed' }, A);
+r = await call('POST', '/admin/history-save-current', { year: 2026 }, A);
+assert.deepEqual(r.data.history.map((h) => h.year), [2026, 2025, 2024]);
+assert.equal(r.data.history[0].entries.length, 2);
+await call('POST', '/admin/reset', {}, A);
+assert.equal((await call('GET', '/history')).data.history.length, 3, 'reset nemaže históriu');
+
 console.log('Všetky testy prešli ✓');

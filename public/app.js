@@ -8,6 +8,8 @@
   const PIN_KEY = 'kostovka_pin';
   const TV_KEY = 'kostovka_tv';
   const isAdmin = () => location.hash.replace('#', '').startsWith('admin');
+  const isHistory = () => location.hash === '#historia';
+  const historyLink = '<a class="hist-link" href="#historia">🏆 História výsledkov minulých ročníkov</a>';
 
   // ---------- pomocné ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -140,7 +142,8 @@
         <h2>📺 Televízor</h2>
         <p class="muted small">Pre obrazovku, na ktorej sa na konci ukážu výsledky. Nehodnotí.</p>
         <button id="tvBtn" class="secondary">Toto je televízor</button>
-      </div>`;
+      </div>
+      ${historyLink}`;
     app.querySelectorAll('[data-claim]').forEach((b) => b.addEventListener('click', async () => {
       const name = b.textContent.trim();
       b.disabled = true;
@@ -229,7 +232,8 @@
       <div class="card">
         <h2>Tvoje známky</h2>
         <table>${list}</table>
-      </div>`;
+      </div>
+      ${historyLink}`;
   }
 
   function playerResults() {
@@ -240,8 +244,39 @@
         <p class="muted">${s.reveal.length ? (s.reveal.length >= s.revealTotal ? 'Konečné výsledky:' : 'Vyhodnotenie práve prebieha na televízore:') : 'Výsledky sa ukážu na televízore. Tu sa objavia tiež.'}</p>
       </div>
       ${resultsHtml(s.reveal, s.revealTotal, { showLeft: s.reveal.length > 0 })}
-      ${s.matrix ? `<div class="card" style="margin-top:14px"><h2>📊 Celkový prehľad bodovania</h2>${matrixHtml(s.matrix)}</div>` : ''}`;
+      ${s.matrix ? `<div class="card" style="margin-top:14px"><h2>📊 Celkový prehľad bodovania</h2>${matrixHtml(s.matrix)}</div>` : ''}
+      ${historyLink}`;
   }
+
+  // =====================================================================
+  // HISTÓRIA VÝSLEDKOV
+  // =====================================================================
+  const MEDALS = ['🥇', '🥈', '🥉'];
+  const ptsText = (p) => (p == null ? '' : `<span class="hist-pts">${p} ${bodov(p)}</span>`);
+
+  function historyYearHtml(h) {
+    const row = (e, i) => `<li><span class="hist-place">${i < 3 ? MEDALS[i] : i + 1 + '.'}</span><span class="grow">${esc(e.name)}</span>${ptsText(e.points)}</li>`;
+    const top = h.entries.slice(0, 3).map(row).join('');
+    const rest = h.entries.slice(3).map((e, i) => row(e, i + 3)).join('');
+    return `<div class="card hist-year">
+      <div class="hist-head"><span class="hist-yr">${h.year}</span>${h.entries[0] ? `<span class="muted small">Víťaz: <strong>${esc(h.entries[0].name)}</strong></span>` : ''}</div>
+      ${h.entries.length ? `<ol class="hist-list">${top}</ol>` : '<p class="muted small">Poradie nie je zadané.</p>'}
+      ${rest ? `<details><summary>Zobraziť celé poradie (${h.entries.length})</summary><ol class="hist-list">${rest}</ol></details>` : ''}
+    </div>`;
+  }
+
+  async function historyPage() {
+    who.innerHTML = '';
+    app.innerHTML = '<p class="muted center">Načítavam…</p>';
+    let history = [];
+    try { history = (await api('GET', '/history')).history; } catch (e) { toast(e.message, true); }
+    app.innerHTML = `
+      <a class="hist-back" href="#">← Späť</a>
+      <h2 class="hist-title">🏆 História výsledkov</h2>
+      ${history.length ? history.map(historyYearHtml).join('') : '<div class="card"><p class="muted">Zatiaľ tu nie sú žiadne ročníky.</p></div>'}`;
+    app.querySelector('.hist-back').onclick = (e) => { e.preventDefault(); history_back(); };
+  }
+  const history_back = () => { location.hash = ''; };
 
   // =====================================================================
   // TELEVÍZOR
@@ -281,6 +316,7 @@
               <p class="tv-count"><strong>${s.submittedCount}</strong> z ${s.voterCount} odoslalo hodnotenie</p>
               <div class="progress tv-progress"><div style="width:${pct}%"></div></div>` : ''}
             <p class="muted">Výsledky sa tu zobrazia po uzavretí súťaže.</p>
+            <a class="hist-link" href="#historia" style="text-align:left;padding:0">🏆 História minulých ročníkov</a>
           </div>
         </div>`;
       return;
@@ -391,8 +427,70 @@
     document.getElementById('pin').focus();
   }
 
+  // ---------- história v admine ----------
+  let histData = null;
+  let histDirty = false;
+  async function loadHistoryAdmin() {
+    try { histData = (await api('GET', '/history')).history; } catch { histData = histData || []; }
+    histDirty = false;
+    if (aState) adminRender();
+  }
+  const histToText = (entries) => entries.map((e) => (e.points == null ? e.name : `${e.name}; ${e.points}`)).join('\n');
+  const histYearEditor = (h) => `<div class="hist-ed" data-hist>
+      <div class="row"><label class="small muted">Rok</label><input type="number" class="h-year" value="${esc(h.year)}" min="1990" max="2100" style="width:110px">
+      <span class="grow"></span><button class="secondary small h-del">✕ Odstrániť ročník</button></div>
+      <textarea class="h-entries" rows="${Math.max(4, h.entries.length + 1)}" placeholder="Jana; 45&#10;Peter; 40&#10;Mario">${esc(histToText(h.entries))}</textarea></div>`;
+
+  function renderHistoryEditor(meta) {
+    const el = document.getElementById('a-history');
+    if (!el || histData === null || histDirty) return;
+    const year = new Date().getFullYear();
+    el.innerHTML = `
+      <h2>🏆 História výsledkov</h2>
+      <p class="muted small">Každý riadok je jedno miesto, v poradí od víťaza. Body sú nepovinné: <code>Meno; body</code> alebo len <code>Meno</code>. Hráči históriu uvidia cez odkaz na úvodnej stránke.</p>
+      ${meta.status === 'closed' ? `<div class="row" style="margin-bottom:12px"><button id="hSaveCurrent" class="grow">💾 Uložiť tohtoročné výsledky ako ročník ${year}</button></div>` : ''}
+      <div id="hList">${histData.map(histYearEditor).join('')}</div>
+      <div class="row" style="margin-top:10px">
+        <button class="secondary" id="hAdd">+ Pridať ročník</button>
+        <button id="hSave" class="grow">Uložiť históriu</button>
+      </div>`;
+    el.oninput = () => (histDirty = true);
+    el.onclick = (e) => { if (e.target.classList.contains('h-del')) { e.target.closest('[data-hist]').remove(); histDirty = true; } };
+    document.getElementById('hAdd').onclick = () => {
+      const years = [...el.querySelectorAll('.h-year')].map((i) => Number(i.value) || 0);
+      const y = years.length ? Math.min(...years) - 1 : year - 1;
+      document.getElementById('hList').insertAdjacentHTML('beforeend', histYearEditor({ year: y, entries: [] }));
+      histDirty = true;
+    };
+    document.getElementById('hSave').onclick = async () => {
+      const history = [...el.querySelectorAll('[data-hist]')].map((d) => ({
+        year: Number(d.querySelector('.h-year').value),
+        entries: d.querySelector('.h-entries').value.split('\n').map((line) => {
+          const [name, pts] = line.split(';').map((x) => (x || '').trim());
+          return { name, points: pts === undefined || pts === '' ? null : Number(pts.replace(',', '.')) };
+        }).filter((x) => x.name),
+      }));
+      try {
+        histData = (await adminApi('POST', '/history', { history })).history;
+        histDirty = false;
+        toast('História uložená.');
+        renderHistoryEditor(aState.meta);
+      } catch (e) { toast(e.message, true); }
+    };
+    const cur = document.getElementById('hSaveCurrent');
+    if (cur) cur.onclick = async () => {
+      try {
+        histData = (await adminApi('POST', '/history-save-current', { year })).history;
+        histDirty = false;
+        toast(`Výsledky uložené ako ročník ${year}.`);
+        renderHistoryEditor(aState.meta);
+      } catch (e) { toast(e.message, true); }
+    };
+  }
+
   function startAdmin() {
     editorDirty = false;
+    loadHistoryAdmin();
     app.innerHTML = '<p class="muted center">Načítavam…</p>';
     adminLoad();
     poll(adminLoad, 3000);
@@ -418,6 +516,7 @@
             <div class="card" id="a-qr"><h2>QR kód pre hráčov</h2><div class="qr">${qrImg(8)}
               <div class="center"><strong>${esc(location.origin + '/')}</strong><br><span class="muted small">Hráči naskenujú kód a vyberú svoje meno. QR kód ukazuje aj televízor.</span></div></div></div>
             <div class="card" id="a-editor"></div>
+            <div class="card" id="a-history"></div>
             <div class="card" id="a-reset"></div>
           </div>
         </div>`;
@@ -461,6 +560,7 @@
           <h2 style="margin-top:16px">📊 Celkový prehľad bodovania</h2>${matrixHtml(matrix)}</details>`;
 
     if (!editorDirty) renderEditor(meta);
+    renderHistoryEditor(meta);
 
     document.getElementById('a-reset').innerHTML = `
       <h2>Nová súťaž</h2>
@@ -562,7 +662,9 @@
     app.className = '';
     app.innerHTML = '<p class="muted center">Načítavam…</p>';
     who.innerHTML = '';
-    if (isAdmin()) {
+    if (isHistory()) {
+      historyPage();
+    } else if (isAdmin()) {
       if (localStorage.getItem(PIN_KEY)) startAdmin();
       else adminLoad(); // zistí, či treba PIN nastaviť alebo zadať
     } else if (localStorage.getItem(TV_KEY)) {

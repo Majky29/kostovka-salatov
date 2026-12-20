@@ -17,8 +17,14 @@ odhaľuje poradie od posledného miesta až po víťaza.
 - Po odhalení víťaza je k dispozícii **celkový prehľad bodovania** (tabuľka: kto dal ktorému šalátu koľko) na televízore, telefónoch aj v admine.
 - Meno sa po výbere zamkne na danom telefóne. Organizátor môže človeka **vyhodiť** (odhlási telefón, uvoľní meno) a **zmazať jeho známky** (môže hodnotiť znova) alebo ho **odstrániť z hry** (aj s jeho šalátom).
 
+## História výsledkov
+- Stránka `/#historia` (odkaz na úvodnej stránke): ročníky od najnovšieho, top 3 s medailami a rozbaľovacie celé poradie.
+- Organizátor ju upravuje v admine (riadok = miesto, `Meno; body`, body nepovinné). Po uzavretí súťaže ide tohtoročné poradie uložiť jedným tlačidlom.
+- Reset ani reštart súťaže históriu nemažú.
+
 ## Adresy
 - `/` – hráči, diváci a televízor (voľba „Toto je televízor“)
+- `/#historia` – história výsledkov
 - `/#admin` – organizátor (pri prvom otvorení si nastavíš PIN)
 
 ## Zverejnenie na Netlify
