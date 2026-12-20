@@ -15,7 +15,7 @@ odhaľuje poradie od posledného miesta až po víťaza.
 - Poradie podľa **súčtu bodov**; pri zhode rozhoduje viac desiatok, potom deviatok atď.
 - Výsledky sa odhaľujú na **televízore** od posledného miesta po víťaza (Šalát č. X – Meno, body, najvyššia a najnižšia známka).
 - Po odhalení víťaza je k dispozícii **celkový prehľad bodovania** (tabuľka: kto dal ktorému šalátu koľko) na televízore, telefónoch aj v admine.
-- Meno sa po výbere zamkne na danom telefóne; organizátor ho vie odomknúť (známky ostanú).
+- Meno sa po výbere zamkne na danom telefóne. Organizátor môže človeka **vyhodiť** (odhlási telefón, uvoľní meno) a **zmazať jeho známky** (môže hodnotiť znova).
 
 ## Adresy
 - `/` – hráči, diváci a televízor (voľba „Toto je televízor“)

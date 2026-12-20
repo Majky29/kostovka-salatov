@@ -352,6 +352,11 @@
   let aState = null;
   let editorDirty = false;
   let resetArmed = false;
+  let rowArmed = null; // 'kick:id' / 'clear:id' čaká na potvrdenie druhým klikom
+  const armBtn = (action, id, label, title) => {
+    const armed = rowArmed === action + ':' + id;
+    return `<button class="small ${armed ? 'danger' : 'secondary'}" data-row="${action}" data-id="${id}" title="${title}">${armed ? 'Naozaj? Klikni znova' : label}</button>`;
+  };
 
   async function adminLoad() {
     try {
@@ -436,7 +441,9 @@
     const rows = progress.map((p) => `<tr>
         <td>${p.kind === 'spectator' ? '👀 ' : ''}${esc(p.name)}${p.saladNum ? ` <span class="muted small">(č. ${p.saladNum})</span>` : ''}</td>
         <td>${p.submitted ? '<span class="pill ok">odoslané</span>' : p.claimed ? '<span class="pill wait">hodnotí</span>' : '<span class="pill off">neprihlásený</span>'}</td>
-        <td style="text-align:right">${p.claimed ? `<button class="secondary small" data-unlock="${p.id}" title="Uvoľní meno, aby sa dalo prihlásiť z iného telefónu. Známky ostanú.">Odomknúť</button>` : ''}
+        <td style="text-align:right"><div class="row" style="justify-content:flex-end;gap:6px">
+          ${p.claimed ? armBtn('kick', p.id, '🚪 Vyhodiť', 'Odhlási telefón a uvoľní meno. Odoslané známky ostanú.') : ''}
+          ${p.submitted ? armBtn('clear', p.id, '🗑️ Zmazať známky', 'Vymaže odoslané hodnotenie, človek môže hodnotiť znova.') : ''}</div>
 </td>
       </tr>`).join('');
     document.getElementById('a-progress').innerHTML = `
@@ -492,7 +499,17 @@
       adminLoad();
     };
     app.querySelectorAll('[data-status]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/status', { status: b.dataset.status }))));
-    app.querySelectorAll('[data-unlock]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/unlock', { voterId: b.dataset.unlock }), 'Meno je odomknuté.')));
+    app.querySelectorAll('[data-row]').forEach((b) => (b.onclick = () => {
+      const key = b.dataset.row + ':' + b.dataset.id;
+      if (rowArmed !== key) {
+        rowArmed = key; adminRender();
+        setTimeout(() => { if (rowArmed === key) { rowArmed = null; if (aState) adminRender(); } }, 4000);
+        return;
+      }
+      rowArmed = null;
+      if (b.dataset.row === 'kick') act(() => adminApi('POST', '/unlock', { voterId: b.dataset.id }), 'Telefón je odhlásený a meno uvoľnené.');
+      else act(() => adminApi('POST', '/clear-votes', { voterId: b.dataset.id }), 'Hodnotenie je vymazané.');
+    }));
     app.querySelectorAll('[data-reset]').forEach((b) => (b.onclick = () => {
       const kind = b.dataset.reset;
       if (resetArmed !== kind) { resetArmed = kind; adminRender(); setTimeout(() => { resetArmed = false; if (aState) adminRender(); }, 4000); return; }

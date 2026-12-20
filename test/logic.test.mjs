@@ -116,6 +116,14 @@ assert.equal((await call('GET', '/state', null, { 'x-token': tM })).data.me, nul
 const tM2 = (await call('POST', '/claim', { playerId: mario.id })).data.token;
 assert.deepEqual((await call('GET', '/state', null, { 'x-token': tM2 })).data.myScores, { 1: 1, 2: 8, 3: 8 });
 
+// Vymazanie hodnotenia jedného hráča: môže odoslať znova
+await call('POST', '/admin/status', { status: 'open' }, A);
+assert.equal((await submit(tM2, { 1: 1, 2: 1, 3: 1 })).status, 409);
+assert.equal((await call('POST', '/admin/clear-votes', { voterId: mario.id }, A)).status, 200);
+assert.equal((await call('POST', '/admin/clear-votes', { voterId: 'nic' }, A)).status, 404);
+assert.equal((await call('GET', '/state', null, { 'x-token': tM2 })).data.mySubmitted, false);
+assert.equal((await submit(tM2, { 1: 2, 2: 2, 3: 2 })).status, 200);
+
 // Reštart: hráči ostanú, známky a prihlásenia zmiznú, hodnotenie je otvorené
 await call('POST', '/admin/restart', null, A);
 r = await call('GET', '/state', null, { 'x-token': tM2 });
