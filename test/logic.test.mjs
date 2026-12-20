@@ -7,6 +7,7 @@ function memStore() {
   return {
     async get(k) { return m.has(k) ? structuredClone(m.get(k)) : null; },
     async setJSON(k, v) { m.set(k, structuredClone(v)); },
+    async set(k, v) { m.set(k, v instanceof ArrayBuffer ? v.slice(0) : v); },
     async delete(k) { m.delete(k); },
     async list({ prefix = '' } = {}) { return { blobs: [...m.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }; },
   };
@@ -175,5 +176,32 @@ assert.deepEqual(r.data.history.map((h) => h.year), [2026, 2025, 2024]);
 assert.equal(r.data.history[0].entries.length, 2);
 await call('POST', '/admin/reset', {}, A);
 assert.equal((await call('GET', '/history')).data.history.length, 3, 'reset nemaže históriu');
+
+// Oslava: nastavenia a skladba
+r = await call('GET', '/state');
+assert.equal(r.data.settings.confetti, true);
+assert.equal(r.data.music, null);
+assert.equal((await call('POST', '/admin/settings', { settings: { applause: false, musicStart: 42.5, musicLength: 20 } }, A)).status, 200);
+assert.equal((await call('POST', '/admin/settings', { settings: { musicLength: 1 } }, A)).status, 400);
+r = await call('GET', '/state');
+assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: false, music: true, musicStart: 42.5, musicLength: 20 });
+{
+  const bytes = new Uint8Array([1, 2, 3, 4, 5]);
+  const up = await handle(new Request('https://x.test/api/admin/music', { method: 'POST', headers: { ...A, 'content-type': 'audio/mpeg', 'x-file-name': encodeURIComponent('refrén.mp3') }, body: bytes }), store);
+  assert.equal(up.status, 200);
+  const bad = await handle(new Request('https://x.test/api/admin/music', { method: 'POST', headers: { ...A, 'content-type': 'text/plain' }, body: 'x' }), store);
+  assert.equal(bad.status, 400);
+  const res = await handle(new Request('https://x.test/api/music'), store);
+  assert.equal(res.headers.get('content-type'), 'audio/mpeg');
+  assert.deepEqual([...new Uint8Array(await res.arrayBuffer())], [1, 2, 3, 4, 5]);
+  r = await call('GET', '/state');
+  assert.equal(r.data.music.name, 'refrén.mp3');
+  await call('POST', '/admin/reset', {}, A);
+  r = await call('GET', '/state');
+  assert.equal(r.data.music.name, 'refrén.mp3', 'skladba ostane po resete');
+  assert.equal(r.data.settings.applause, false, 'nastavenia ostanú po resete');
+  await handle(new Request('https://x.test/api/admin/music', { method: 'DELETE', headers: A }), store);
+  assert.equal((await handle(new Request('https://x.test/api/music'), store)).status, 404);
+}
 
 console.log('Všetky testy prešli ✓');

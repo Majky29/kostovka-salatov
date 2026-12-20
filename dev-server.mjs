@@ -9,6 +9,7 @@ const m = new Map();
 const store = {
   async get(k) { return m.has(k) ? structuredClone(m.get(k)) : null; },
   async setJSON(k, v) { m.set(k, structuredClone(v)); },
+    async set(k, v) { m.set(k, v instanceof ArrayBuffer ? v.slice(0) : v); },
   async delete(k) { m.delete(k); },
   async list({ prefix = '' } = {}) { return { blobs: [...m.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }; },
 };

@@ -48,6 +48,22 @@
     return `<img src="${qr.createDataURL(cell || 8, 2)}" alt="QR kód s odkazom na koštovku">`;
   }
 
+  // Spustí oslavu, keď sa práve odhalil víťaz (nie pri obnovení stránky s už odhaleným víťazom).
+  const lastStep = { player: null, tv: null };
+  function maybeCelebrate(who, s, quiet) {
+    const prev = lastStep[who];
+    lastStep[who] = s.status === 'closed' ? s.revealStep : 0;
+    if (prev === null || !window.Celebration) return;
+    if (s.status === 'closed' && s.revealStep >= s.revealTotal && s.revealTotal > 0 && prev < s.revealTotal) {
+      const st = s.settings || {};
+      Celebration.run({
+        confetti: st.confetti, fireworks: st.fireworks && !quiet, applause: st.applause, quiet,
+        music: st.music && !!s.music, musicUrl: s.music ? '/api/music?v=' + s.music.v : null,
+        musicStart: st.musicStart, musicLength: st.musicLength,
+      });
+    }
+  }
+
   // Medaily pre stupne víťazov, ostatné miesta číslom.
   const placeIcon = (place) => (place >= 1 && place <= 3 ? ['🥇', '🥈', '🥉'][place - 1] : place + '.');
 
@@ -249,6 +265,7 @@
 
   function playerResults() {
     const s = pState;
+    maybeCelebrate('player', s, true); // na telefónoch len konfety, bez zvuku
     app.innerHTML = `
       <div class="card center">
         <h2>🔒 Súťaž je uzavretá</h2>
@@ -335,6 +352,7 @@
 
     const total = s.revealTotal;
     const step = s.revealStep;
+    maybeCelebrate('tv', s, false);
     if (step === 0) {
       app.innerHTML = `
         <div class="tv-center">
@@ -438,6 +456,77 @@
     document.getElementById('pin').focus();
   }
 
+  // ---------- oslava víťaza ----------
+  let partyDirty = false;
+  function renderParty(meta) {
+    const el = document.getElementById('a-party');
+    if (!el || partyDirty) return;
+    const st = meta.settings;
+    const chk = (k, label) => `<label class="chk"><input type="checkbox" data-set="${k}" ${st[k] ? 'checked' : ''}> ${label}</label>`;
+    el.innerHTML = `
+      <h2>🎉 Oslava víťaza</h2>
+      <p class="muted small">Spustí sa na televízore v momente odhalenia víťaza. Telefóny ukážu len konfety. Zmeny platia hneď, bez nového nasadenia.</p>
+      <div class="chk-grid">
+        ${chk('confetti', '🎊 Konfety')}
+        ${chk('fireworks', '🎆 Ohňostroj s praskaním')}
+        ${chk('applause', '👏 Potlesk')}
+        ${chk('music', '🎵 Hudba')}
+      </div>
+      <div class="music-box">
+        ${meta.music ? `<div class="row"><span class="grow">🎵 <strong>${esc(meta.music.name)}</strong> <span class="muted small">(${meta.music.size >= 1048576 ? (meta.music.size / 1048576).toFixed(1) + ' MB' : Math.round(meta.music.size / 1024) + ' kB'})</span></span><button class="secondary small" id="musicDel">Odstrániť</button></div>`
+          : '<p class="muted small" style="margin:0 0 8px">Zatiaľ nie je nahratá žiadna skladba. Nahraj si vlastný MP3 súbor (najviac 4,5 MB).</p>'}
+        <div class="row" style="margin-top:8px"><input type="file" id="musicFile" accept="audio/*" class="grow"><button class="secondary" id="musicUp">Nahrať</button></div>
+        <div class="row" style="margin-top:8px">
+          <label class="small">Hrať od sekundy <input type="number" id="mStart" min="0" step="0.5" value="${st.musicStart}" style="width:90px"></label>
+          <label class="small">Dĺžka (s) <input type="number" id="mLen" min="3" max="300" value="${st.musicLength}" style="width:80px"></label>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="partySave" class="grow">Uložiť nastavenia</button>
+        <button id="partyTest" class="secondary">▶️ Vyskúšať</button>
+        <button id="partyStop" class="secondary">⏹</button>
+      </div>`;
+    el.oninput = () => (partyDirty = true);
+    const read = () => {
+      const settings = { musicStart: Number(el.querySelector('#mStart').value), musicLength: Number(el.querySelector('#mLen').value) };
+      el.querySelectorAll('[data-set]').forEach((c) => (settings[c.dataset.set] = c.checked));
+      return settings;
+    };
+    el.querySelector('#partySave').onclick = async () => {
+      try { await adminApi('POST', '/settings', { settings: read() }); partyDirty = false; toast('Nastavenia oslavy uložené.'); } catch (e) { toast(e.message, true); }
+      adminLoad();
+    };
+    el.querySelector('#partyTest').onclick = () => {
+      const st2 = read();
+      Celebration.run({ ...st2, music: st2.music && !!meta.music, musicUrl: meta.music ? '/api/music?v=' + meta.music.v : null });
+    };
+    el.querySelector('#partyStop').onclick = () => { Celebration.stop(); Celebration.stopMusic(); };
+    el.querySelector('#musicUp').onclick = async () => {
+      const f = el.querySelector('#musicFile').files[0];
+      if (!f) return toast('Najprv vyber súbor.', true);
+      if (f.size > 4.5 * 1048576) return toast('Súbor je príliš veľký (najviac 4,5 MB).', true);
+      toast('Nahrávam…');
+      try {
+        await adminApi('POST', '/settings', { settings: read() }); // aby sa neprepísali práve zadané hodnoty
+        const res = await fetch('/api/admin/music', {
+          method: 'POST', body: f,
+          headers: { 'content-type': f.type || 'audio/mpeg', 'x-file-name': encodeURIComponent(f.name), 'x-admin-pin': localStorage.getItem(PIN_KEY) || '' },
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Nahrávanie zlyhalo.');
+        toast('Skladba nahratá.');
+      } catch (e) { toast(e.message, true); }
+      partyDirty = false;
+      adminLoad();
+    };
+    const del = el.querySelector('#musicDel');
+    if (del) del.onclick = async () => {
+      try { await adminApi('DELETE', '/music'); toast('Skladba odstránená.'); } catch (e) { toast(e.message, true); }
+      partyDirty = false;
+      adminLoad();
+    };
+  }
+
   // ---------- história v admine ----------
   let histData = null;
   let histDirty = false;
@@ -527,6 +616,7 @@
             <div class="card" id="a-qr"><h2>QR kód pre hráčov</h2><div class="qr">${qrImg(8)}
               <div class="center"><strong>${esc(location.origin + '/')}</strong><br><span class="muted small">Hráči naskenujú kód a vyberú svoje meno. QR kód ukazuje aj televízor.</span></div></div></div>
             <div class="card" id="a-editor"></div>
+            <div class="card" id="a-party"></div>
             <div class="card" id="a-history"></div>
             <div class="card" id="a-reset"></div>
           </div>
@@ -572,6 +662,7 @@
 
     if (!editorDirty) renderEditor(meta);
     renderHistoryEditor(meta);
+    renderParty(meta);
 
     document.getElementById('a-reset').innerHTML = `
       <h2>Nová súťaž</h2>

@@ -265,3 +265,10 @@ code { background: #f3ede3; padding: 1px 5px; border-radius: 5px; font-size: .9e
 main { padding-top: 44px; }
 .names button.spect { background: #8a5a14; background: linear-gradient(135deg, #a8741f, #8a5a14); }
 .names button.spect.taken, .names button.taken { background: #ddd; color: #888; }
+
+/* Oslava – nastavenia */
+.chk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.chk { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; cursor: pointer; }
+.chk input { width: 18px; height: 18px; accent-color: var(--green); }
+.music-box { margin-top: 12px; padding: 10px; border: 1px dashed var(--line); border-radius: 12px; }
+.music-box input[type=number] { margin-left: 6px; }
