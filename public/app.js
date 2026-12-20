@@ -440,10 +440,11 @@
 
     const rows = progress.map((p) => `<tr>
         <td>${p.kind === 'spectator' ? '👀 ' : ''}${esc(p.name)}${p.saladNum ? ` <span class="muted small">(č. ${p.saladNum})</span>` : ''}</td>
-        <td>${p.submitted ? '<span class="pill ok">odoslané</span>' : p.claimed ? '<span class="pill wait">hodnotí</span>' : '<span class="pill off">neprihlásený</span>'}</td>
+        <td>${p.submitted && p.missing && p.missing.length ? `<span class="pill wait" title="Šalát pribudol po odoslaní. Zmaž známky, aby mohol hodnotiť znova.">chýba č. ${p.missing.join(', ')}</span>` : p.submitted ? '<span class="pill ok">odoslané</span>' : p.claimed ? '<span class="pill wait">hodnotí</span>' : '<span class="pill off">neprihlásený</span>'}</td>
         <td style="text-align:right"><div class="row" style="justify-content:flex-end;gap:6px">
           ${p.claimed ? armBtn('kick', p.id, '🚪 Vyhodiť', 'Odhlási telefón a uvoľní meno. Odoslané známky ostanú.') : ''}
-          ${p.submitted ? armBtn('clear', p.id, '🗑️ Zmazať známky', 'Vymaže odoslané hodnotenie, človek môže hodnotiť znova.') : ''}</div>
+          ${p.submitted ? armBtn('clear', p.id, '🗑️ Zmazať známky', 'Vymaže odoslané hodnotenie, človek môže hodnotiť znova.') : ''}
+          ${armBtn('remove', p.id, '❌ Odstrániť z hry', p.kind === 'player' ? 'Odstráni hráča aj jeho šalát a zmaže jeho známky.' : 'Odstráni diváka a zmaže jeho známky.')}</div>
 </td>
       </tr>`).join('');
     document.getElementById('a-progress').innerHTML = `
@@ -508,7 +509,8 @@
       }
       rowArmed = null;
       if (b.dataset.row === 'kick') act(() => adminApi('POST', '/unlock', { voterId: b.dataset.id }), 'Telefón je odhlásený a meno uvoľnené.');
-      else act(() => adminApi('POST', '/clear-votes', { voterId: b.dataset.id }), 'Hodnotenie je vymazané.');
+      else if (b.dataset.row === 'clear') act(() => adminApi('POST', '/clear-votes', { voterId: b.dataset.id }), 'Hodnotenie je vymazané.');
+      else { editorDirty = false; act(() => adminApi('POST', '/remove', { voterId: b.dataset.id }), 'Odstránený z hry.'); }
     }));
     app.querySelectorAll('[data-reset]').forEach((b) => (b.onclick = () => {
       const kind = b.dataset.reset;

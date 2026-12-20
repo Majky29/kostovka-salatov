@@ -124,6 +124,21 @@ assert.equal((await call('POST', '/admin/clear-votes', { voterId: 'nic' }, A)).s
 assert.equal((await call('GET', '/state', null, { 'x-token': tM2 })).data.mySubmitted, false);
 assert.equal((await submit(tM2, { 1: 2, 2: 2, 3: 2 })).status, 200);
 
+// Odstránenie z hry (divák aj hráč)
+{
+  const extra = (await call('POST', '/admin/players', { players: [...(await call('GET', '/admin/state', null, A)).data.meta.players, { name: 'Zlodej', saladNum: 9 }], spectators: [{ id: babka.id, name: 'Babka' }] }, A)).data.meta.players.find((p) => p.name === 'Zlodej');
+  const tZ = (await call('POST', '/claim', { playerId: extra.id })).data.token;
+  await submit(tZ, { 1: 1, 2: 1, 3: 1, 9: 10 });
+  const prog = (await call('GET', '/admin/state', null, A)).data.progress;
+  assert.deepEqual(prog.find((p) => p.name === 'Mario').missing, [9], 'nový šalát chýba v starom hodnotení');
+  assert.equal((await call('POST', '/admin/remove', { voterId: extra.id }, A)).status, 200);
+  r = await call('GET', '/state', null, { 'x-token': tZ });
+  assert.equal(r.data.me, null);
+  assert.deepEqual(r.data.salads, [1, 2, 3]);
+  assert.ok(!r.data.players.some((p) => p.name === 'Zlodej'));
+  assert.equal((await call('GET', '/admin/state', null, A)).data.progress.length, 4);
+}
+
 // Reštart: hráči ostanú, známky a prihlásenia zmiznú, hodnotenie je otvorené
 await call('POST', '/admin/restart', null, A);
 r = await call('GET', '/state', null, { 'x-token': tM2 });
