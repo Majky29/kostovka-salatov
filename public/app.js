@@ -268,6 +268,7 @@
     who.innerHTML = '📺 Televízor · <a href="#" id="tvExit" style="color:#fff">ukončiť</a>';
     document.getElementById('tvExit').onclick = (e) => { e.preventDefault(); localStorage.removeItem(TV_KEY); start(); };
     app.className = 'wide tv';
+    document.body.classList.add('tv-mode');
 
     if (s.status !== 'closed') {
       const pct = s.voterCount ? Math.round((s.submittedCount / s.voterCount) * 100) : 0;
@@ -275,7 +276,7 @@
         <div class="tv-wait">
           <div class="tv-qr qr">${qrImg(10)}<div class="muted">Naskenuj a hodnoť</div></div>
           <div class="tv-info">
-            <h2 class="tv-title">🎄 Vianočná koštovka šalátov</h2>
+            <img src="salat.svg" alt="" class="tv-logo" style="margin:0 0 8px"><h2 class="tv-title">Vianočná koštovka šalátov</h2>
             <p class="tv-status">${s.status === 'open' ? '🗳️ Hodnotí sa…' : '⏳ Čakáme na začiatok'}</p>
             ${s.status === 'open' ? `
               <p class="tv-count"><strong>${s.submittedCount}</strong> z ${s.voterCount} odoslalo hodnotenie</p>
@@ -512,6 +513,7 @@
   // ---------- štart ----------
   function start() {
     clearInterval(pollTimer);
+    document.body.classList.remove('tv-mode');
     app.className = '';
     app.innerHTML = '<p class="muted center">Načítavam…</p>';
     who.innerHTML = '';

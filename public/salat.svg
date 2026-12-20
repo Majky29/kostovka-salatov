@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Zemiakový šalát">
+  <!-- kopec majonézového šalátu -->
+  <path d="M9 36 C10 22 20 15 32 15 C44 15 54 22 55 36 Z" fill="#f4e6b8"/>
+  <path d="M14 30 C18 22 25 19 32 19" stroke="#fff8e1" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/>
+  <!-- zemiaky -->
+  <rect x="17" y="27" width="7" height="6" rx="1.5" fill="#f1d98a" stroke="#d9bd62" stroke-width=".8"/>
+  <rect x="35" y="22" width="7" height="6" rx="1.5" fill="#f1d98a" stroke="#d9bd62" stroke-width=".8" transform="rotate(12 38 25)"/>
+  <rect x="43" y="29" width="6" height="5" rx="1.5" fill="#f1d98a" stroke="#d9bd62" stroke-width=".8"/>
+  <rect x="27" y="29" width="6" height="5" rx="1.5" fill="#f1d98a" stroke="#d9bd62" stroke-width=".8" transform="rotate(-10 30 31)"/>
+  <!-- mrkva -->
+  <rect x="25" y="22" width="4.5" height="4.5" rx="1" fill="#ee8a3a"/>
+  <rect x="38" y="30" width="4" height="4" rx="1" fill="#ee8a3a"/>
+  <rect x="13" y="32" width="4" height="3.5" rx="1" fill="#ee8a3a"/>
+  <!-- hrášok a uhorky -->
+  <circle cx="22" cy="24" r="1.9" fill="#7aa83c"/>
+  <circle cx="33" cy="26" r="1.9" fill="#7aa83c"/>
+  <circle cx="47" cy="26" r="1.9" fill="#7aa83c"/>
+  <circle cx="24" cy="33" r="1.9" fill="#7aa83c"/>
+  <rect x="30" y="18.5" width="4" height="3.5" rx="1" fill="#a7b85a"/>
+  <rect x="49" y="32" width="3.5" height="3" rx="1" fill="#a7b85a"/>
+  <!-- petržlenová vňať -->
+  <path d="M32 16 C31 12 28 10 25.5 10.5 M32 16 C33 11.5 36 9.5 38.5 10.5 M32 16 L32 11" stroke="#3f7d3a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <circle cx="25.5" cy="10.5" r="2.4" fill="#4f9a45"/>
+  <circle cx="38.5" cy="10.5" r="2.4" fill="#4f9a45"/>
+  <circle cx="32" cy="9.5" r="2.4" fill="#5aa84e"/>
+  <!-- miska -->
+  <path d="M5 35 H59 C58 48 47 56 32 56 C17 56 6 48 5 35 Z" fill="#fdfbf6" stroke="#e5ddcf" stroke-width="1"/>
+  <path d="M6.3 40 H57.7" stroke="#b3322b" stroke-width="2.2"/>
+  <path d="M8.5 45 H55.5" stroke="#d9a441" stroke-width="1" stroke-dasharray="1.5 2.5"/>
+  <ellipse cx="32" cy="35" rx="27" ry="2.2" fill="#efe6d4"/>
+  <ellipse cx="32" cy="58" rx="12" ry="1.6" fill="#000" opacity=".12"/>
+</svg>

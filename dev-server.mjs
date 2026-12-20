@@ -12,7 +12,7 @@ const store = {
   async delete(k) { m.delete(k); },
   async list({ prefix = '' } = {}) { return { blobs: [...m.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }; },
 };
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const port = Number(process.env.PORT) || 8888;
 
 http.createServer(async (req, res) => {
