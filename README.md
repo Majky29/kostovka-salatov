@@ -8,13 +8,14 @@ odhaľuje poradie od posledného miesta až po víťaza.
 - Organizátor zadá hráčov (tých, čo priniesli šalát) a číslo ich šalátu.
 - Diváci sa pridajú sami („Som divák“) a ich hlas má rovnakú váhu.
 - Vlastný šalát sa hodnotiť nedá.
-- Známku možno meniť, kým organizátor neuzavrie hodnotenie.
-- Známky sú tajné až do uzavretia (aj pre organizátora).
-- Víťaz podľa priemeru; pri zhode rozhoduje viac desiatok, potom deviatok atď.
+- Hráč ohodnotí všetky šaláty a hodnotenie **odošle**. Kým organizátor neuzavrie súťaž, môže ho upraviť a odoslať znova.
+- Známky sú tajné až do uzavretia súťaže.
+- Poradie podľa **súčtu bodov**; pri zhode rozhoduje viac desiatok, potom deviatok atď.
+- Výsledky sa odhaľujú na **televízore** od posledného miesta po víťaza (Šalát č. X – Meno, body, najvyššia známka).
 - Meno sa po výbere zamkne na danom telefóne; organizátor ho vie odomknúť (známky ostanú).
 
 ## Adresy
-- `/` – hráči a diváci
+- `/` – hráči, diváci a televízor (voľba „Toto je televízor“)
 - `/#admin` – organizátor (pri prvom otvorení si nastavíš PIN)
 
 ## Zverejnenie na Netlify

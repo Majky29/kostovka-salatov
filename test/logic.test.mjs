@@ -45,45 +45,53 @@ const tJ = (await call('POST', '/claim', { playerId: jana.id })).data.token;
 const tP = (await call('POST', '/claim', { playerId: peter.id })).data.token;
 const tS = (await call('POST', '/spectator', { name: 'Babka' })).data.token;
 
-// Hlasovanie pred štartom nejde
-assert.equal((await call('POST', '/vote', { saladNum: 2, score: 8 }, { 'x-token': tM })).status, 409);
+const submit = (t, scores) => call('POST', '/submit', { scores }, { 'x-token': t });
+
+// Odoslanie pred štartom nejde
+assert.equal((await submit(tM, { 2: 8, 3: 8 })).status, 409);
 await call('POST', '/admin/status', { status: 'open' }, A);
 
-const vote = (t, saladNum, score) => call('POST', '/vote', { saladNum, score }, { 'x-token': t });
-assert.equal((await vote(tM, 1, 10)).status, 400, 'vlastný šalát');
-assert.equal((await vote(tM, 2, 11)).status, 400, 'známka mimo rozsah');
-await vote(tM, 2, 5); await vote(tM, 2, 8); // zmena známky
-await vote(tM, 3, 8);
-await vote(tJ, 1, 9); await vote(tJ, 3, 7);
-await vote(tP, 1, 7); await vote(tP, 2, 10);
-await vote(tS, 1, 8); await vote(tS, 2, 6); await vote(tS, 3, 10);
+assert.equal((await submit(tM, { 2: 8 })).status, 400, 'chýba známka');
+assert.equal((await submit(tM, { 2: 11, 3: 5 })).status, 400, 'známka mimo rozsah');
+r = await call('GET', '/state', null, { 'x-token': tM });
+assert.equal(r.data.mySubmitted, false);
+assert.equal((await submit(tM, { 1: 10, 2: 5, 3: 8 })).status, 200); // vlastný šalát sa ignoruje
+assert.equal((await submit(tM, { 2: 8, 3: 8 })).status, 200); // úprava po odoslaní
+await submit(tJ, { 1: 9, 3: 7 });
+await submit(tP, { 1: 7, 2: 10 });
 
-// Stav hráča
 r = await call('GET', '/state', null, { 'x-token': tM });
 assert.deepEqual(r.data.myScores, { 2: 8, 3: 8 });
+assert.equal(r.data.mySubmitted, true);
 assert.equal(r.data.me.name, 'Mario');
+assert.equal(r.data.submittedCount, 3);
+assert.equal(r.data.voterCount, 4);
 assert.deepEqual(r.data.reveal, []);
 
-// Organizátor nevidí známky pred uzavretím, ale vidí priebeh
+// Organizátor nevidí známky pred uzavretím, ale vidí, kto odoslal
 r = await call('GET', '/admin/state', null, A);
 assert.equal(r.data.results, null);
-assert.deepEqual(r.data.progress.map((p) => [p.name, p.done, p.expected]),
-  [['Mario', 2, 2], ['Jana', 2, 2], ['Peter', 2, 2], ['Babka', 3, 3]]);
+assert.deepEqual(r.data.progress.map((p) => [p.name, p.submitted]),
+  [['Mario', true], ['Jana', true], ['Peter', true], ['Babka', false]]);
+await submit(tS, { 1: 8, 2: 6, 3: 10 });
 
-// Uzavretie a výsledky: Mario 1 = (9+7+8)/3=8, Jana 2 = (8+10+6)/3=8, Peter 3 = (8+7+10)/3=8.33
+// Televízor nemôže odhaľovať pred uzavretím
+assert.equal((await call('POST', '/reveal', { step: 1 })).status, 409);
+
+// Súčty: šalát 1 (Mario) = 9+7+8 = 24, šalát 2 (Jana) = 8+10+6 = 24, šalát 3 (Peter) = 8+7+10 = 25
 await call('POST', '/admin/status', { status: 'closed' }, A);
-assert.equal((await vote(tM, 2, 1)).status, 409, 'po uzavretí sa nehlasuje');
+assert.equal((await submit(tM, { 2: 1, 3: 1 })).status, 409, 'po uzavretí sa neodosiela');
 r = await call('GET', '/admin/state', null, A);
 const res = r.data.results;
-assert.equal(res[0].saladNum, 3);
-// Remíza 8.0: Jana má jednu desiatku, Mario žiadnu -> Jana 2. miesto
-assert.deepEqual(res.map((x) => [x.place, x.saladNum]), [[1, 3], [2, 2], [3, 1]]);
+// Remíza 24: Jana má desiatku, Mario nie -> Jana 2. miesto
+assert.deepEqual(res.map((x) => [x.place, x.saladNum, x.author, x.total, x.max]),
+  [[1, 3, 'Peter', 25, 10], [2, 2, 'Jana', 24, 10], [3, 1, 'Mario', 24, 9]]);
 
-// Postupné odhalenie
-await call('POST', '/admin/reveal', { step: 1 }, A);
+// Postupné odhalenie na televízore
+await call('POST', '/reveal', { step: 1 });
 r = await call('GET', '/state');
-assert.deepEqual(r.data.reveal.map((x) => [x.place, x.saladNum, x.author]), [[3, 1, null]]);
-await call('POST', '/admin/reveal', { step: 3, authors: true }, A);
+assert.deepEqual(r.data.reveal.map((x) => [x.place, x.saladNum, x.author]), [[3, 1, 'Mario']]);
+await call('POST', '/reveal', { step: 99 });
 r = await call('GET', '/state');
 assert.equal(r.data.reveal.length, 3);
 assert.equal(r.data.reveal[0].author, 'Peter');
