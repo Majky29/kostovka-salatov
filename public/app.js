@@ -64,6 +64,19 @@
     }
   }
 
+  // Stupeň víťazov: 2. vľavo, 1. v strede (najvyšší), 3. vpravo.
+  function podiumHtml(top) {
+    const order = [top[1], top[0], top[2]];
+    const cls = ['p2', 'p1', 'p3'];
+    return `<div class="podium">${order.map((r, i) => !r ? '<div class="pod-col"></div>' : `
+      <div class="pod-col ${cls[i]}" style="animation-delay:${[0.6, 1.2, 0][i]}s">
+        <div class="pod-medal">${placeIcon(r.place)}</div>
+        <div class="pod-name">${esc(r.author)}</div>
+        <div class="pod-salad">Šalát č. ${r.saladNum}</div>
+        <div class="pod-block"><div class="pod-pts">${r.total}<span> ${bodov(r.total)}</span></div><div class="pod-place">${r.place}</div></div>
+      </div>`).join('')}</div>`;
+  }
+
   // Medaily pre stupne víťazov, ostatné miesta číslom.
   const placeIcon = (place) => (place >= 1 && place <= 3 ? ['🥇', '🥈', '🥉'][place - 1] : place + '.');
 
@@ -374,11 +387,15 @@
         document.getElementById('tvMx').onclick = () => { tvShowMatrix = false; tvRender(); };
         return;
       }
+      const podiumMode = (s.settings || {}).revealMode === 'podium';
+      const podiumNext = podiumMode && nextPlace <= 3;
+      const sorted = [...s.reveal].sort((a, b) => a.place - b.place);
+      const showPodium = podiumMode && done;
       app.innerHTML = `
-        ${winner ? `<div class="winner">🥇 Víťaz: Šalát č. ${winner.saladNum} – ${esc(winner.author)} 🥇</div>` : ''}
-        ${resultsHtml(s.reveal, total, { present: true, showLeft: false })}
+        ${showPodium ? podiumHtml(sorted.slice(0, 3)) : winner ? `<div class="winner">🥇 Víťaz: Šalát č. ${winner.saladNum} – ${esc(winner.author)} 🥇</div>` : ''}
+        ${resultsHtml(showPodium ? sorted.slice(3) : s.reveal, showPodium ? sorted.length - 3 : total, { present: true, showLeft: false })}
         <div class="row" style="justify-content:center;margin-top:18px">
-          ${!done ? `<button id="tvNext" class="tv-btn">${nextPlace === 1 ? '🥇 Odhaliť víťaza' : '🎁 Odhaliť ' + nextPlace + '. miesto'}</button>` : ''}
+          ${!done ? `<button id="tvNext" class="tv-btn">${podiumNext ? '🏆 Odhaliť stupeň víťazov' : nextPlace === 1 ? '🥇 Odhaliť víťaza' : '🎁 Odhaliť ' + nextPlace + '. miesto'}</button>` : ''}
           ${done && s.matrix ? '<button id="tvMx" class="tv-btn" style="background:var(--green)">📊 Celkový prehľad</button>' : ''}
           <button id="tvBack" class="secondary">↩︎ Späť o krok</button>
         </div>`;
@@ -464,8 +481,13 @@
     const st = meta.settings;
     const chk = (k, label) => `<label class="chk"><input type="checkbox" data-set="${k}" ${st[k] ? 'checked' : ''}> ${label}</label>`;
     el.innerHTML = `
-      <h2>🎉 Oslava víťaza</h2>
-      <p class="muted small">Spustí sa na televízore v momente odhalenia víťaza. Telefóny ukážu len konfety. Zmeny platia hneď, bez nového nasadenia.</p>
+      <h2>🎉 Vyhodnotenie a oslava</h2>
+      <p class="muted small">Zmeny platia hneď, bez nového nasadenia.</p>
+      <div class="mode-pick">
+        <label class="chk"><input type="radio" name="revealMode" value="single" ${st.revealMode !== 'podium' ? 'checked' : ''}> <span><strong>Po jednom</strong><br><span class="muted small">Každé miesto zvlášť až po víťaza.</span></span></label>
+        <label class="chk"><input type="radio" name="revealMode" value="podium" ${st.revealMode === 'podium' ? 'checked' : ''}> <span><strong>Stupeň víťazov</strong><br><span class="muted small">Po jednom po 4. miesto, potom top 3 naraz.</span></span></label>
+      </div>
+      <p class="muted small" style="margin:12px 0 8px">Oslava sa spustí na televízore pri odhalení víťaza. Telefóny ukážu len konfety.</p>
       <div class="chk-grid">
         ${chk('confetti', '🎊 Konfety')}
         ${chk('fireworks', '🎆 Ohňostroj s praskaním')}
@@ -490,6 +512,8 @@
     const read = () => {
       const settings = { musicStart: Number(el.querySelector('#mStart').value), musicLength: Number(el.querySelector('#mLen').value) };
       el.querySelectorAll('[data-set]').forEach((c) => (settings[c.dataset.set] = c.checked));
+      const mode = el.querySelector('input[name="revealMode"]:checked');
+      if (mode) settings.revealMode = mode.value;
       return settings;
     };
     el.querySelector('#partySave').onclick = async () => {

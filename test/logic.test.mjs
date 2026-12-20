@@ -184,7 +184,7 @@ assert.equal(r.data.music, null);
 assert.equal((await call('POST', '/admin/settings', { settings: { applause: false, musicStart: 42.5, musicLength: 20 } }, A)).status, 200);
 assert.equal((await call('POST', '/admin/settings', { settings: { musicLength: 1 } }, A)).status, 400);
 r = await call('GET', '/state');
-assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: false, music: true, musicStart: 42.5, musicLength: 20 });
+assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: false, music: true, musicStart: 42.5, musicLength: 20, revealMode: 'single' });
 {
   const bytes = new Uint8Array([1, 2, 3, 4, 5]);
   const up = await handle(new Request('https://x.test/api/admin/music', { method: 'POST', headers: { ...A, 'content-type': 'audio/mpeg', 'x-file-name': encodeURIComponent('refrén.mp3') }, body: bytes }), store);
@@ -202,6 +202,24 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   assert.equal(r.data.settings.applause, false, 'nastavenia ostanú po resete');
   await handle(new Request('https://x.test/api/admin/music', { method: 'DELETE', headers: A }), store);
   assert.equal((await handle(new Request('https://x.test/api/music'), store)).status, 404);
+}
+
+// Režim stupňa víťazov
+{
+  await call('POST', '/admin/reset', {}, A);
+  await call('POST', '/admin/players', { players: [1, 2, 3, 4, 5].map((n) => ({ name: 'H' + n, saladNum: n })) }, A);
+  await call('POST', '/admin/settings', { settings: { revealMode: 'podium' } }, A);
+  assert.equal((await call('POST', '/admin/settings', { settings: { revealMode: 'zle' } }, A)).status, 400);
+  await call('POST', '/admin/status', { status: 'open' }, A);
+  await call('POST', '/admin/status', { status: 'closed' }, A);
+  const step = async (n) => (await call('POST', '/reveal', { step: n })).data.revealStep;
+  assert.equal(await step(1), 1);
+  assert.equal(await step(2), 2);
+  assert.equal(await step(3), 5, 'tretí klik odhalí celý stupeň víťazov');
+  assert.equal(await step(4), 2, 'späť o krok skryje celý stupeň');
+  await call('POST', '/admin/settings', { settings: { revealMode: 'single' } }, A);
+  assert.equal(await step(3), 3);
+  assert.equal(await step(4), 4);
 }
 
 console.log('Všetky testy prešli ✓');
