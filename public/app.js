@@ -70,13 +70,25 @@
   // =====================================================================
   let pState = null;
   let pLastJson = '';
-  let draft = null; // rozpracované známky {saladNum: score}, null = neupravuje sa
+  let draft = null; // rozpracované známky {saladNum: score}
   let sending = false;
+  let confirmSubmit = false;
+  // Náhodné poradie mien, nové pri každom načítaní stránky (aby sa nedalo odhadnúť číslo šalátu).
+  const shuffleKey = new Map();
+  const shuffled = (players) => {
+    for (const p of players) if (!shuffleKey.has(p.id)) shuffleKey.set(p.id, Math.random());
+    return [...players].sort((a, b) => shuffleKey.get(a.id) - shuffleKey.get(b.id));
+  };
 
   async function playerLoad() {
     try {
       const s = await api('GET', '/state');
-      if (!s.me && localStorage.getItem(TOKEN_KEY)) { localStorage.removeItem(TOKEN_KEY); draft = null; }
+      if (!s.me && localStorage.getItem(TOKEN_KEY)) {
+        localStorage.removeItem(TOKEN_KEY); // odomknuté alebo reštart súťaže
+        draft = null;
+        confirmSubmit = false;
+        if (s.status === 'open') toast('Organizátor reštartoval súťaž alebo ťa odhlásil. Vyber svoje meno znova.');
+      }
       const j = JSON.stringify(s);
       if (j === pLastJson) return;
       pLastJson = j;
@@ -98,7 +110,7 @@
   function playerChoose() {
     const s = pState;
     if (document.activeElement && document.activeElement.id === 'spectName') return; // nerušiť písanie mena
-    const names = s.players.map((p) =>
+    const names = shuffled(s.players).map((p) =>
       `<button data-claim="${p.id}" class="${p.claimed ? 'taken' : ''}" ${p.claimed ? 'disabled' : ''}>${esc(p.name)}${p.claimed ? '<br><span class="small">už prihlásený</span>' : ''}</button>`).join('');
     app.innerHTML = `
       <div class="card">
@@ -149,8 +161,8 @@
   function playerVote() {
     const s = pState;
     const open = s.status === 'open';
-    if (s.mySubmitted && draft === null) return playerSubmitted();
-    if (draft === null) draft = { ...s.myScores };
+    if (s.mySubmitted) { draft = null; return playerSubmitted(); }
+    if (draft === null) draft = {};
 
     const mine = s.salads.filter((n) => n !== s.me.saladNum);
     const done = mine.filter((n) => draft[n]).length;
@@ -169,23 +181,26 @@
     app.innerHTML = `
       ${banner}
       <div class="card sticky-progress">
-        <div class="row"><strong class="grow">${s.mySubmitted ? '✏️ Upravuješ hodnotenie · ' : ''}Vybrané ${done} z ${mine.length}</strong>
+        <div class="row"><strong class="grow">Vybrané ${done} z ${mine.length}</strong>
         ${s.me.saladNum ? `<span class="muted small">Tvoj šalát: č. ${s.me.saladNum}</span>` : ''}</div>
         <div class="progress" style="margin-top:8px"><div style="width:${mine.length ? (done / mine.length) * 100 : 0}%"></div></div>
       </div>
       ${cards}
       <div class="card">
-        <button id="submitBtn" class="big" ${open && complete && !sending ? '' : 'disabled'}>📨 ${s.mySubmitted ? 'Odoslať upravené hodnotenie' : 'Odoslať hodnotenie'}</button>
+        <button id="submitBtn" class="big ${confirmSubmit ? 'danger' : ''}" ${open && complete && !sending ? '' : 'disabled'}>${confirmSubmit ? '⚠️ Naozaj odoslať? Ťukni znova' : '📨 Odoslať hodnotenie'}</button>
         ${open && !complete ? `<p class="muted small center" style="margin:8px 0 0">Najprv ohodnoť všetky šaláty (chýba ${mine.length - done}).</p>` : ''}
-        ${s.mySubmitted ? '<button id="cancelEdit" class="secondary big" style="margin-top:10px">Zrušiť úpravy</button>' : ''}
+        ${open && complete ? '<p class="muted small center" style="margin:8px 0 0">Po odoslaní sa známky už nedajú zmeniť.</p>' : ''}
       </div>`;
     app.querySelectorAll('[data-score]').forEach((b) => b.addEventListener('click', () => {
       draft[b.dataset.salad] = Number(b.dataset.score);
+      confirmSubmit = false;
       playerRender();
     }));
-    document.getElementById('submitBtn').addEventListener('click', submitScores);
-    const cancel = document.getElementById('cancelEdit');
-    if (cancel) cancel.addEventListener('click', () => { draft = null; playerRender(); window.scrollTo(0, 0); });
+    document.getElementById('submitBtn').addEventListener('click', () => {
+      if (!confirmSubmit) { confirmSubmit = true; playerRender(); return; }
+      confirmSubmit = false;
+      submitScores();
+    });
   }
 
   async function submitScores() {
@@ -211,16 +226,13 @@
       <div class="card center sent">
         <div class="sent-icon">✅</div>
         <h2>Hodnotenie odoslané!</h2>
-        <p>Ďakujeme. Tvoje známky sú uložené.</p>
-        <p class="muted small">Kým organizátor neuzavrie súťaž, môžeš ich ešte upraviť.</p>
+        <p>Ďakujeme. Tvoje známky sú uložené a platia.</p>
+        <p class="muted small">Výsledky sa ukážu na televízore po uzavretí súťaže.</p>
       </div>
       <div class="card">
         <h2>Tvoje známky</h2>
         <table>${list}</table>
-        ${s.status === 'open' ? '<button id="editBtn" class="secondary big" style="margin-top:12px">✏️ Upraviť hodnotenie</button>' : ''}
       </div>`;
-    const edit = document.getElementById('editBtn');
-    if (edit) edit.addEventListener('click', () => { draft = { ...s.myScores }; playerRender(); window.scrollTo(0, 0); });
   }
 
   function playerResults() {
@@ -403,6 +415,8 @@
         ${meta.status === 'open' ? `<button data-status="closed" class="danger grow">🔒 Uzavrieť súťaž</button><button data-status="setup" class="secondary">Pozastaviť</button>` : ''}
         ${meta.status === 'closed' ? '<button data-status="open" class="secondary">Znovu otvoriť hodnotenie</button>' : ''}
       </div>
+      ${meta.status !== 'setup' ? `<div class="row" style="margin-top:10px"><button class="${resetArmed === 'restart' ? 'danger' : 'secondary'}" data-reset="restart">${resetArmed === 'restart' ? 'Naozaj reštartovať? Klikni znova' : '🔄 Reštartovať súťaž'}</button>
+        <span class="muted small grow">Zmaže všetky známky aj prihlásenia, hráči ostanú a všetci hodnotia odznova.</span></div>` : ''}
       ${meta.status === 'open' ? `<p class="small">Odoslané: <strong>${sentCount}</strong> z ${progress.length}${claimed.length && claimed.every((p) => p.submitted) ? ' · ✅ všetci prihlásení odoslali' : ''}</p>` : ''}
       ${meta.status === 'closed' ? '<p class="small muted">Výsledky sa odhaľujú na televízore (na hlavnej stránke zvoľ „Toto je televízor“).</p>' : ''}`;
 
@@ -428,9 +442,8 @@
 
     document.getElementById('a-reset').innerHTML = `
       <h2>Nová súťaž</h2>
-      <p class="muted small">Zmaže všetky známky a prihlásenia. Hráčov a čísla šalátov si môžeš nechať.</p>
+      <p class="muted small">Zmaže všetko vrátane hráčov a vráti súťaž do prípravy (napr. na budúci rok).</p>
       <div class="row">
-        <button class="${resetArmed === 'keep' ? 'danger' : 'secondary'}" data-reset="keep">${resetArmed === 'keep' ? 'Naozaj? Klikni znova' : 'Vymazať známky, nechať hráčov'}</button>
         <button class="${resetArmed === 'all' ? 'danger' : 'secondary'}" data-reset="all">${resetArmed === 'all' ? 'Naozaj? Klikni znova' : 'Vymazať všetko'}</button>
       </div>`;
 
@@ -467,7 +480,8 @@
       if (resetArmed !== kind) { resetArmed = kind; adminRender(); setTimeout(() => { resetArmed = false; if (aState) adminRender(); }, 4000); return; }
       resetArmed = false;
       editorDirty = false;
-      act(() => adminApi('POST', '/reset', { keepPlayers: kind === 'keep' }), 'Hotovo, súťaž je pripravená odznova.');
+      if (kind === 'restart') act(() => adminApi('POST', '/restart'), 'Súťaž je reštartovaná, všetci hodnotia odznova.');
+      else act(() => adminApi('POST', '/reset', { keepPlayers: false }), 'Hotovo, všetko je vymazané.');
     }));
 
     const ed = document.getElementById('a-editor');

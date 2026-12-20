@@ -8,7 +8,9 @@ odhaľuje poradie od posledného miesta až po víťaza.
 - Organizátor zadá hráčov (tých, čo priniesli šalát) a číslo ich šalátu.
 - Diváci sa pridajú sami („Som divák“) a ich hlas má rovnakú váhu.
 - Vlastný šalát sa hodnotiť nedá.
-- Hráč ohodnotí všetky šaláty a hodnotenie **odošle**. Kým organizátor neuzavrie súťaž, môže ho upraviť a odoslať znova.
+- Hráč ohodnotí všetky šaláty a hodnotenie **odošle** (s potvrdením). Odoslané hodnotenie platí a nedá sa zmeniť.
+- Poradie mien na úvodnej stránke je pri každom načítaní náhodné.
+- Organizátor môže súťaž **reštartovať**: známky aj prihlásenia sa zmažú, hráči ostanú a všetci hodnotia odznova.
 - Známky sú tajné až do uzavretia súťaže.
 - Poradie podľa **súčtu bodov**; pri zhode rozhoduje viac desiatok, potom deviatok atď.
 - Výsledky sa odhaľujú na **televízore** od posledného miesta po víťaza (Šalát č. X – Meno, body, najvyššia známka).

@@ -55,8 +55,8 @@ assert.equal((await submit(tM, { 2: 8 })).status, 400, 'chýba známka');
 assert.equal((await submit(tM, { 2: 11, 3: 5 })).status, 400, 'známka mimo rozsah');
 r = await call('GET', '/state', null, { 'x-token': tM });
 assert.equal(r.data.mySubmitted, false);
-assert.equal((await submit(tM, { 1: 10, 2: 5, 3: 8 })).status, 200); // vlastný šalát sa ignoruje
-assert.equal((await submit(tM, { 2: 8, 3: 8 })).status, 200); // úprava po odoslaní
+assert.equal((await submit(tM, { 1: 10, 2: 8, 3: 8 })).status, 200); // vlastný šalát sa ignoruje
+assert.equal((await submit(tM, { 2: 1, 3: 1 })).status, 409, 'odoslané hodnotenie sa nedá zmeniť');
 await submit(tJ, { 1: 9, 3: 7 });
 await submit(tP, { 1: 7, 2: 10 });
 
@@ -101,6 +101,16 @@ await call('POST', '/admin/unlock', { voterId: mario.id }, A);
 assert.equal((await call('GET', '/state', null, { 'x-token': tM })).data.me, null);
 const tM2 = (await call('POST', '/claim', { playerId: mario.id })).data.token;
 assert.deepEqual((await call('GET', '/state', null, { 'x-token': tM2 })).data.myScores, { 2: 8, 3: 8 });
+
+// Reštart: hráči ostanú, známky a prihlásenia zmiznú, hodnotenie je otvorené
+await call('POST', '/admin/restart', null, A);
+r = await call('GET', '/state', null, { 'x-token': tM2 });
+assert.equal(r.data.status, 'open');
+assert.equal(r.data.me, null);
+assert.equal(r.data.submittedCount, 0);
+assert.equal(r.data.players.length, 3);
+const tM3 = (await call('POST', '/claim', { playerId: mario.id })).data.token;
+assert.equal((await submit(tM3, { 2: 5, 3: 5 })).status, 200, 'po reštarte sa dá hodnotiť znova');
 
 // Reset so zachovaním hráčov
 await call('POST', '/admin/reset', { keepPlayers: true }, A);
