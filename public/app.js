@@ -270,7 +270,7 @@
     const top = h.entries.slice(0, 3).map(row).join('');
     const rest = h.entries.slice(3).map((e, i) => row(e, i + 3)).join('');
     return `<div class="card hist-year">
-      <div class="hist-head"><span class="hist-yr">${h.year}</span>${h.entries[0] ? `<span class="muted small">Víťaz: <strong>${esc(h.entries[0].name)}</strong></span>` : ''}</div>
+      <div class="hist-head"><span class="hist-yr">${h.year}</span></div>
       ${h.entries.length ? `<ol class="hist-list">${top}</ol>` : '<p class="muted small">Poradie nie je zadané.</p>'}
       ${rest ? `<details><summary>Zobraziť celé poradie (${h.entries.length})</summary><ol class="hist-list">${rest}</ol></details>` : ''}
     </div>`;
