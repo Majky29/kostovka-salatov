@@ -1,0 +1,11 @@
+{
+  "name": "kostovka-salatov",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/logic.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15"
+  }
+}

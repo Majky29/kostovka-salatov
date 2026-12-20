@@ -1,0 +1,40 @@
+# 🥗 Koštovka šalátov
+
+Webová aplikácia na vianočnú koštovku šalátov. Hráči naskenujú QR kód, vyberú svoje meno
+a hodnotia šaláty známkou 1–10. Organizátor vidí priebeh, uzavrie hodnotenie a postupne
+odhaľuje poradie od posledného miesta až po víťaza.
+
+## Pravidlá zabudované v aplikácii
+- Organizátor zadá hráčov (tých, čo priniesli šalát) a číslo ich šalátu.
+- Diváci sa pridajú sami („Som divák“) a ich hlas má rovnakú váhu.
+- Vlastný šalát sa hodnotiť nedá.
+- Známku možno meniť, kým organizátor neuzavrie hodnotenie.
+- Známky sú tajné až do uzavretia (aj pre organizátora).
+- Víťaz podľa priemeru; pri zhode rozhoduje viac desiatok, potom deviatok atď.
+- Meno sa po výbere zamkne na danom telefóne; organizátor ho vie odomknúť (známky ostanú).
+
+## Adresy
+- `/` – hráči a diváci
+- `/#admin` – organizátor (pri prvom otvorení si nastavíš PIN)
+
+## Zverejnenie na Netlify
+Aplikácia používa Netlify Functions a Netlify Blobs (úložisko), obe sú v bezplatnom pláne
+a nič ďalšie netreba nastavovať.
+
+**Cez GitHub (bez inštalácie čohokoľvek):**
+1. Nahraj tento priečinok do repozitára na GitHube.
+2. Na https://app.netlify.com zvoľ *Add new project → Import an existing project → GitHub*
+   a vyber repozitár. Nastavenia nechaj tak, ako ich Netlify načíta z `netlify.toml`.
+3. Po nasadení otvor `https://<tvoja-stránka>.netlify.app/#admin` a nastav PIN.
+
+**Cez Netlify CLI (potrebuješ Node.js):**
+```
+npm install
+npx netlify-cli deploy --prod
+```
+
+## Lokálne skúšanie
+```
+node dev-server.mjs        # http://localhost:8888 (dáta len v pamäti)
+npm test                   # testy hernej logiky
+```

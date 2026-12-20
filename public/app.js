@@ -1,0 +1,436 @@
+/* Koštovka šalátov – klient pre hráčov (/) aj organizátora (/#admin) */
+(function () {
+  'use strict';
+
+  const app = document.getElementById('app');
+  const who = document.getElementById('who');
+  const TOKEN_KEY = 'kostovka_token';
+  const PIN_KEY = 'kostovka_pin';
+  const isAdmin = () => location.hash.replace('#', '').startsWith('admin');
+
+  // ---------- pomocné ----------
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n) => Number(n).toLocaleString('sk-SK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let toastTimer;
+  function toast(msg, isError) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast' + (isError ? ' error' : '');
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.hidden = true), 3200);
+  }
+  async function api(method, path, body, extraHeaders) {
+    const headers = { 'content-type': 'application/json', ...(extraHeaders || {}) };
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) headers['x-token'] = token;
+    const res = await fetch('/api' + path, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    let data = {};
+    try { data = await res.json(); } catch { /* prázdna odpoveď */ }
+    if (!res.ok) { const e = new Error(data.error || 'Chyba ' + res.status); e.status = res.status; e.data = data; throw e; }
+    return data;
+  }
+  const adminApi = (method, path, body) => api(method, '/admin' + path, body, { 'x-admin-pin': localStorage.getItem(PIN_KEY) || '' });
+
+  let pollTimer = null;
+  function poll(fn, ms) {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(() => { if (!document.hidden) fn(); }, ms);
+  }
+
+  function resultsHtml(rows, total, showAuthors, opts = {}) {
+    if (!rows.length) return '';
+    const sorted = [...rows].sort((a, b) => a.place - b.place);
+    const items = sorted.map((r) => `
+      <div class="res p${r.place}">
+        <div class="place">${r.place === 1 ? '🏆' : r.place + '.'}</div>
+        <div class="num">${r.saladNum}</div>
+        <div>
+          <div><strong>Šalát č. ${r.saladNum}</strong></div>
+          <div class="muted small">${showAuthors && r.author ? 'Autor: <strong>' + esc(r.author) + '</strong> · ' : ''}${r.votes} ${r.votes === 1 ? 'hodnotenie' : r.votes >= 2 && r.votes <= 4 ? 'hodnotenia' : 'hodnotení'} · ${r.tens}× desiatka</div>
+        </div>
+        <div class="avg">${fmt(r.avg)}</div>
+      </div>`).join('');
+    const left = total - rows.length;
+    return `<div class="results ${opts.present ? 'present' : ''}">
+      ${left > 0 && !opts.full ? `<p class="muted center">Zostáva odhaliť ${left} ${left === 1 ? 'miesto' : left < 5 ? 'miesta' : 'miest'}…</p>` : ''}
+      ${items}</div>`;
+  }
+
+  // =====================================================================
+  // HRÁČ / DIVÁK
+  // =====================================================================
+  let pState = null;
+  let pLastJson = '';
+
+  async function playerLoad() {
+    try {
+      const s = await api('GET', '/state');
+      if (!s.me && localStorage.getItem(TOKEN_KEY)) localStorage.removeItem(TOKEN_KEY); // odomknuté / reset
+      const j = JSON.stringify(s);
+      if (j === pLastJson) return;
+      pLastJson = j;
+      pState = s;
+      playerRender();
+    } catch (e) {
+      if (!pState) app.innerHTML = `<div class="card center"><p>Nepodarilo sa pripojiť. Skúšam znova…</p></div>`;
+    }
+  }
+
+  function playerRender() {
+    const s = pState;
+    who.innerHTML = s.me ? `${s.me.kind === 'spectator' ? '👀 ' : '🧑‍🍳 '}${esc(s.me.name)}` : '';
+    if (s.status === 'closed') return playerResults();
+    if (!s.me) return playerChoose();
+    return playerVote();
+  }
+
+  function playerChoose() {
+    const s = pState;
+    const active = document.activeElement && document.activeElement.id === 'spectName';
+    if (active) return; // nerušiť písanie mena
+    const names = s.players.map((p) =>
+      `<button data-claim="${p.id}" class="${p.claimed ? 'taken' : ''}" ${p.claimed ? 'disabled' : ''}>${esc(p.name)}${p.claimed ? '<br><span class="small">už prihlásený</span>' : ''}</button>`).join('');
+    app.innerHTML = `
+      <div class="card">
+        <h2>Kto si?</h2>
+        ${s.players.length ? `<p class="muted small">Ak si priniesol šalát, vyber svoje meno.</p><div class="names">${names}</div>`
+          : '<p class="muted">Organizátor ešte nezadal hráčov.</p>'}
+      </div>
+      <div class="card">
+        <h2>Som divák</h2>
+        <p class="muted small">Šalát si nepriniesol, ale chceš hodnotiť.</p>
+        <div class="row"><input id="spectName" type="text" class="grow" placeholder="Tvoje meno" maxlength="40" autocomplete="off">
+        <button id="spectBtn">Pokračovať</button></div>
+      </div>`;
+    app.querySelectorAll('[data-claim]').forEach((b) => b.addEventListener('click', async () => {
+      const name = b.textContent.trim();
+      b.disabled = true;
+      try {
+        const { token } = await api('POST', '/claim', { playerId: b.dataset.claim });
+        localStorage.setItem(TOKEN_KEY, token);
+        toast('Ahoj, ' + name + '!');
+        pLastJson = '';
+        playerLoad();
+      } catch (e) { toast(e.message, true); b.disabled = false; pLastJson = ''; playerLoad(); }
+    }));
+    const go = async () => {
+      const input = document.getElementById('spectName');
+      const name = input.value.trim();
+      if (!name) return toast('Zadaj meno.', true);
+      document.getElementById('spectBtn').disabled = true;
+      try {
+        const { token } = await api('POST', '/spectator', { name });
+        localStorage.setItem(TOKEN_KEY, token);
+        input.blur();
+        pLastJson = '';
+        playerLoad();
+      } catch (e) { toast(e.message, true); document.getElementById('spectBtn').disabled = false; }
+    };
+    document.getElementById('spectBtn').addEventListener('click', go);
+    document.getElementById('spectName').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  }
+
+  function playerVote() {
+    const s = pState;
+    const mine = s.salads.filter((n) => n !== s.me.saladNum);
+    const done = mine.filter((n) => s.myScores[n]).length;
+    const open = s.status === 'open';
+    const banner = s.status === 'setup'
+      ? '<div class="card center"><strong>⏳ Hodnotenie sa ešte nezačalo.</strong><br><span class="muted small">Keď ho organizátor spustí, tlačidlá sa odomknú samé.</span></div>' : '';
+    const cards = mine.map((n) => {
+      const cur = s.myScores[n];
+      const btns = Array.from({ length: 10 }, (_, i) => i + 1)
+        .map((v) => `<button data-salad="${n}" data-score="${v}" class="${cur === v ? 'sel' : ''}" ${open ? '' : 'disabled'}>${v}</button>`).join('');
+      return `<div class="card salad ${cur ? 'done' : ''}">
+        <div class="salad-head"><div class="num">${n}</div>
+          <div><strong>Šalát č. ${n}</strong><div class="muted small">${cur ? 'Tvoja známka: <strong>' + cur + '</strong>' : 'Zatiaľ nehodnotené'}</div></div></div>
+        <div class="scores">${btns}</div></div>`;
+    }).join('');
+    app.innerHTML = `
+      ${banner}
+      <div class="card sticky-progress">
+        <div class="row"><strong class="grow">Ohodnotené ${done} z ${mine.length}</strong>
+        ${s.me.saladNum ? `<span class="muted small">Tvoj šalát: č. ${s.me.saladNum}</span>` : ''}</div>
+        <div class="progress" style="margin-top:8px"><div style="width:${mine.length ? (done / mine.length) * 100 : 0}%"></div></div>
+        ${done === mine.length && mine.length ? '<p class="small" style="margin:8px 0 0">✅ Hotovo! Známky môžeš meniť, kým organizátor neuzavrie hodnotenie.</p>' : ''}
+      </div>
+      ${cards}`;
+    app.querySelectorAll('[data-score]').forEach((b) => b.addEventListener('click', () => vote(Number(b.dataset.salad), Number(b.dataset.score))));
+  }
+
+  async function vote(saladNum, score) {
+    const prev = pState.myScores[saladNum];
+    pState.myScores = { ...pState.myScores, [saladNum]: score };
+    playerRender(); // okamžitá odozva
+    try {
+      const r = await api('POST', '/vote', { saladNum, score });
+      pState.myScores = r.myScores;
+      pLastJson = '';
+    } catch (e) {
+      pState.myScores = { ...pState.myScores, [saladNum]: prev };
+      if (prev === undefined) delete pState.myScores[saladNum];
+      playerRender();
+      toast(e.message, true);
+      pLastJson = '';
+      playerLoad();
+    }
+  }
+
+  function playerResults() {
+    const s = pState;
+    app.innerHTML = `
+      <div class="card center">
+        <h2>🔒 Hodnotenie je uzavreté</h2>
+        <p class="muted">${s.reveal.length ? 'Vyhodnotenie práve prebieha:' : 'Čakáme na vyhodnotenie. Výsledky sa tu objavia samé.'}</p>
+      </div>
+      ${resultsHtml(s.reveal, s.revealTotal, s.authorsRevealed)}`;
+  }
+
+  // =====================================================================
+  // ORGANIZÁTOR
+  // =====================================================================
+  let aState = null;
+  let editorDirty = false;
+  let presentMode = false;
+  let resetArmed = false;
+
+  async function adminLoad() {
+    try {
+      const s = await adminApi('GET', '/state');
+      aState = s;
+      adminRender();
+    } catch (e) {
+      if (e.status === 401) return adminLogin(e.data && e.data.needInit, e.data && !e.data.needInit && localStorage.getItem(PIN_KEY));
+      toast(e.message, true);
+    }
+  }
+
+  function adminLogin(needInit, wasWrong) {
+    clearInterval(pollTimer);
+    who.textContent = 'Organizátor';
+    app.innerHTML = `
+      <div class="card" style="max-width:420px;margin:30px auto">
+        <h2>${needInit ? 'Nastav si PIN organizátora' : 'Prihlásenie organizátora'}</h2>
+        <p class="muted small">${needInit ? 'Zvoľ 4 až 8 číslic. Budeš ho potrebovať na tomto aj inom zariadení.' : wasWrong ? 'Uložený PIN nesedí, zadaj ho znova.' : 'Zadaj svoj PIN.'}</p>
+        <div class="row"><input id="pin" type="password" inputmode="numeric" maxlength="8" class="grow" placeholder="PIN" autocomplete="off">
+        <button id="pinBtn">${needInit ? 'Uložiť' : 'Prihlásiť'}</button></div>
+      </div>`;
+    const go = async () => {
+      const pin = document.getElementById('pin').value.trim();
+      try {
+        if (needInit) await api('POST', '/admin/init', { pin });
+        localStorage.setItem(PIN_KEY, pin);
+        startAdmin();
+      } catch (e) { toast(e.message, true); }
+    };
+    document.getElementById('pinBtn').addEventListener('click', go);
+    document.getElementById('pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    document.getElementById('pin').focus();
+  }
+
+  function startAdmin() {
+    editorDirty = false;
+    app.innerHTML = '<p class="muted center">Načítavam…</p>';
+    adminLoad();
+    poll(adminLoad, 3000);
+  }
+
+  const STATUS_TEXT = { setup: '📝 Príprava', open: '🗳️ Hodnotí sa', closed: '🔒 Uzavreté' };
+
+  function adminRender() {
+    const { meta, progress, results } = aState;
+    who.textContent = 'Organizátor';
+    app.className = 'wide';
+
+    if (presentMode && results) return adminPresent();
+
+    // Kostra sa vytvorí raz, ďalej sa prekresľujú len jednotlivé časti.
+    if (!document.getElementById('a-status')) {
+      app.innerHTML = `
+        <div class="grid2">
+          <div>
+            <div class="card" id="a-status"></div>
+            <div class="card" id="a-progress"></div>
+            <div class="card" id="a-results"></div>
+          </div>
+          <div>
+            <div class="card" id="a-qr"></div>
+            <div class="card" id="a-editor"></div>
+            <div class="card" id="a-reset"></div>
+          </div>
+        </div>`;
+      renderQr();
+    }
+
+    // Stav
+    const allDone = progress.length > 0 && progress.filter((p) => p.claimed).every((p) => p.done === p.expected);
+    document.getElementById('a-status').innerHTML = `
+      <h2>Stav súťaže</h2>
+      <p class="status-big">${STATUS_TEXT[meta.status]}</p>
+      <div class="row">
+        ${meta.status === 'setup' ? '<button data-status="open" class="grow">▶️ Spustiť hodnotenie</button>' : ''}
+        ${meta.status === 'open' ? `<button data-status="closed" class="danger grow">🔒 Uzavrieť hodnotenie</button><button data-status="setup" class="secondary">Pozastaviť</button>` : ''}
+        ${meta.status === 'closed' ? '<button data-status="open" class="secondary">Znovu otvoriť hodnotenie</button>' : ''}
+      </div>
+      ${meta.status === 'open' && allDone ? '<p class="small">✅ Všetci prihlásení majú dohodnotené.</p>' : ''}`;
+
+    // Priebeh
+    const rows = progress.map((p) => `<tr>
+        <td>${p.kind === 'spectator' ? '👀 ' : ''}${esc(p.name)}${p.saladNum ? ` <span class="muted small">(č. ${p.saladNum})</span>` : ''}</td>
+        <td>${!p.claimed ? '<span class="pill off">neprihlásený</span>' : p.done === p.expected ? '<span class="pill ok">hotovo</span>' : `<span class="pill wait">${p.done}/${p.expected}</span>`}</td>
+        <td style="text-align:right">${p.kind === 'player' && p.claimed ? `<button class="secondary small" data-unlock="${p.id}" title="Uvoľní meno, aby sa dalo prihlásiť z iného telefónu. Známky ostanú.">Odomknúť</button>` : ''}
+          ${p.kind === 'spectator' ? `<button class="secondary small" data-rmspect="${p.id}">Odstrániť</button>` : ''}</td>
+      </tr>`).join('');
+    document.getElementById('a-progress').innerHTML = `
+      <h2>Kto už hodnotil</h2>
+      ${progress.length ? `<table><tr><th>Meno</th><th>Stav</th><th></th></tr>${rows}</table>` : '<p class="muted">Zatiaľ nikto.</p>'}
+      <p class="muted small">Známky sú tajné až do uzavretia hodnotenia.</p>`;
+
+    // Výsledky
+    const resEl = document.getElementById('a-results');
+    if (!results) {
+      resEl.innerHTML = '<h2>Vyhodnotenie</h2><p class="muted">Výsledky uvidíš po uzavretí hodnotenia.</p>';
+    } else {
+      const shown = results.slice(results.length - meta.revealStep);
+      const done = meta.revealStep >= results.length;
+      resEl.innerHTML = `
+        <h2>Vyhodnotenie</h2>
+        <p class="muted small">Odhaľuje sa od posledného miesta. Hráči to vidia naživo na telefónoch.</p>
+        <div class="row" style="margin-bottom:12px">
+          ${!done ? `<button data-reveal="${meta.revealStep + 1}" class="grow">🎁 Odhaliť ${results.length - meta.revealStep}. miesto</button>` : ''}
+          ${done && !meta.authorsRevealed ? '<button data-authors="1" class="grow">👩‍🍳 Odhaliť autorov</button>' : ''}
+          <button data-present="1" class="secondary">📺 Na celú obrazovku</button>
+          ${meta.revealStep > 0 ? '<button data-reveal="0" class="secondary">Skryť všetko</button>' : ''}
+        </div>
+        ${resultsHtml(shown, results.length, meta.authorsRevealed)}`;
+    }
+
+    // Editor hráčov (neprekresľovať počas úprav)
+    if (!editorDirty) renderEditor(meta);
+
+    document.getElementById('a-reset').innerHTML = `
+      <h2>Nová súťaž</h2>
+      <p class="muted small">Zmaže všetky známky a prihlásenia. Hráčov a čísla šalátov si môžeš nechať.</p>
+      <div class="row">
+        <button class="${resetArmed ? 'danger' : 'secondary'}" data-reset="keep">${resetArmed === 'keep' ? 'Naozaj? Klikni znova' : 'Vymazať známky, nechať hráčov'}</button>
+        <button class="${resetArmed ? 'danger' : 'secondary'}" data-reset="all">${resetArmed === 'all' ? 'Naozaj? Klikni znova' : 'Vymazať všetko'}</button>
+      </div>`;
+
+    bindAdmin();
+  }
+
+  function renderQr() {
+    const url = location.origin + '/';
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    document.getElementById('a-qr').innerHTML = `
+      <h2>QR kód pre hráčov</h2>
+      <div class="qr">
+        <img src="${qr.createDataURL(8, 2)}" alt="QR kód s odkazom na koštovku">
+        <div class="center"><strong>${esc(url)}</strong><br><span class="muted small">Hráči naskenujú kód a vyberú svoje meno.</span></div>
+      </div>`;
+  }
+
+  function renderEditor(meta) {
+    const rows = (meta.players.length ? meta.players : [{ id: '', name: '', saladNum: 1 }]).map(editorRow).join('');
+    document.getElementById('a-editor').innerHTML = `
+      <h2>Hráči a šaláty</h2>
+      <p class="muted small">Každý, kto priniesol šalát, a číslo jeho šalátu. Diváci sa pridajú sami cez QR kód.</p>
+      <table id="edTable"><tr><th>Meno</th><th>Číslo šalátu</th><th></th></tr>${rows}</table>
+      <div class="row" style="margin-top:10px">
+        <button class="secondary" id="edAdd">+ Pridať hráča</button>
+        <button id="edSave" class="grow">Uložiť hráčov</button>
+      </div>
+      ${meta.status !== 'setup' ? '<p class="small muted">Pozor: súťaž už beží. Odstránením hráča sa zmažú aj jeho známky.</p>' : ''}`;
+  }
+  const editorRow = (p) => `<tr data-id="${esc(p.id)}">
+      <td><input type="text" class="ed-name" value="${esc(p.name)}" placeholder="Meno" maxlength="40"></td>
+      <td class="n"><input type="number" class="ed-num" value="${esc(p.saladNum)}" min="1" max="99" inputmode="numeric"></td>
+      <td><button class="secondary ed-del" title="Odstrániť">✕</button></td></tr>`;
+
+  function bindAdmin() {
+    const act = async (fn, okMsg) => {
+      try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(e.message, true); }
+      adminLoad();
+    };
+    app.querySelectorAll('[data-status]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/status', { status: b.dataset.status }))));
+    app.querySelectorAll('[data-unlock]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/unlock', { voterId: b.dataset.unlock }), 'Meno je odomknuté.')));
+    app.querySelectorAll('[data-rmspect]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/remove-spectator', { voterId: b.dataset.rmspect }))));
+    app.querySelectorAll('[data-reveal]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/reveal', { step: Number(b.dataset.reveal), ...(b.dataset.reveal === '0' ? { authors: false } : {}) }))));
+    app.querySelectorAll('[data-authors]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/reveal', { authors: true }))));
+    app.querySelectorAll('[data-present]').forEach((b) => (b.onclick = () => { presentMode = true; adminRender(); document.documentElement.requestFullscreen?.().catch(() => {}); }));
+    app.querySelectorAll('[data-reset]').forEach((b) => (b.onclick = () => {
+      const kind = b.dataset.reset;
+      if (resetArmed !== kind) { resetArmed = kind; adminRender(); setTimeout(() => { resetArmed = false; if (aState && !presentMode) adminRender(); }, 4000); return; }
+      resetArmed = false;
+      editorDirty = false;
+      act(() => adminApi('POST', '/reset', { keepPlayers: kind === 'keep' }), 'Hotovo, súťaž je pripravená odznova.');
+    }));
+
+    const ed = document.getElementById('a-editor');
+    ed.oninput = () => (editorDirty = true);
+    ed.onclick = (e) => {
+      if (e.target.classList.contains('ed-del')) { e.target.closest('tr').remove(); editorDirty = true; }
+    };
+    document.getElementById('edAdd').onclick = () => {
+      const nums = [...ed.querySelectorAll('.ed-num')].map((i) => Number(i.value) || 0);
+      document.getElementById('edTable').insertAdjacentHTML('beforeend', editorRow({ id: '', name: '', saladNum: Math.max(0, ...nums) + 1 }));
+      editorDirty = true;
+      const names = ed.querySelectorAll('.ed-name');
+      names[names.length - 1].focus();
+    };
+    document.getElementById('edSave').onclick = async () => {
+      const players = [...ed.querySelectorAll('tr[data-id]')]
+        .map((tr) => ({ id: tr.dataset.id || undefined, name: tr.querySelector('.ed-name').value, saladNum: Number(tr.querySelector('.ed-num').value) }))
+        .filter((p) => p.name.trim());
+      try {
+        await adminApi('POST', '/players', { players });
+        editorDirty = false;
+        toast('Hráči uložení.');
+      } catch (e) { toast(e.message, true); }
+      adminLoad();
+    };
+  }
+
+  function adminPresent() {
+    const { meta, results } = aState;
+    const shown = results.slice(results.length - meta.revealStep);
+    const done = meta.revealStep >= results.length;
+    app.innerHTML = `
+      <div class="row" style="margin-bottom:16px">
+        <h2 class="grow" style="font-size:1.8rem">🎄 Vyhodnotenie koštovky</h2>
+        ${!done ? `<button data-reveal="${meta.revealStep + 1}">🎁 Ďalšie miesto</button>` : ''}
+        ${done && !meta.authorsRevealed ? '<button data-authors="1">👩‍🍳 Odhaliť autorov</button>' : ''}
+        <button class="secondary" id="exitPresent">Späť</button>
+      </div>
+      ${resultsHtml(shown, results.length, meta.authorsRevealed, { present: true })}`;
+    const act = async (fn) => { try { await fn(); } catch (e) { toast(e.message, true); } adminLoad(); };
+    app.querySelectorAll('[data-reveal]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/reveal', { step: Number(b.dataset.reveal) }))));
+    app.querySelectorAll('[data-authors]').forEach((b) => (b.onclick = () => act(() => adminApi('POST', '/reveal', { authors: true }))));
+    document.getElementById('exitPresent').onclick = () => {
+      presentMode = false;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      app.innerHTML = '';
+      adminRender();
+    };
+  }
+
+  // ---------- štart ----------
+  function start() {
+    clearInterval(pollTimer);
+    app.className = '';
+    app.innerHTML = '<p class="muted center">Načítavam…</p>';
+    if (isAdmin()) {
+      if (localStorage.getItem(PIN_KEY)) startAdmin();
+      else adminLoad(); // zistí, či treba PIN nastaviť alebo zadať
+    } else {
+      pLastJson = '';
+      playerLoad();
+      poll(playerLoad, 4000);
+    }
+  }
+  window.addEventListener('hashchange', start);
+  start();
+})();
