@@ -11,11 +11,16 @@
 <body>
 <header class="top">
   <h1><a href="/" class="home-link" title="Domov"><img src="salat.svg" alt="Domov" class="logo"><span>Koštovka šalátov<small>Vianoce 2026</small></span></a></h1>
-  <div id="who" class="who"></div>
+  <div class="top-right">
+    <div id="who" class="who"></div>
+    <a href="#admin" class="admin-btn" title="Organizátor" aria-label="Organizátor">⚙️<span>Admin</span></a>
+  </div>
+  <div class="lights" id="lights" aria-hidden="true"></div>
 </header>
 <main id="app"><p class="muted center">Načítavam…</p></main>
 <div id="toast" class="toast" hidden></div>
 <script src="qrcode.js"></script>
+<script src="lights.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
