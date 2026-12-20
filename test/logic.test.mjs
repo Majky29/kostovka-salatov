@@ -86,15 +86,21 @@ const res = r.data.results;
 // Remíza 24: Jana má desiatku, Mario nie -> Jana 2. miesto
 assert.deepEqual(res.map((x) => [x.place, x.saladNum, x.author, x.total, x.max]),
   [[1, 3, 'Peter', 25, 10], [2, 2, 'Jana', 24, 10], [3, 1, 'Mario', 24, 9]]);
+assert.deepEqual(res.map((x) => x.min), [7, 6, 7]);
+assert.deepEqual(r.data.matrix.salads.map((x) => [x.saladNum, x.total]), [[1, 24], [2, 24], [3, 25]]);
+assert.deepEqual(r.data.matrix.rows.map((x) => x.name), ['Mario', 'Jana', 'Peter', 'Babka']);
+assert.deepEqual(r.data.matrix.rows[3].scores, { 1: 8, 2: 6, 3: 10 });
 
 // Postupné odhalenie na televízore
 await call('POST', '/reveal', { step: 1 });
 r = await call('GET', '/state');
 assert.deepEqual(r.data.reveal.map((x) => [x.place, x.saladNum, x.author]), [[3, 1, 'Mario']]);
+assert.equal(r.data.matrix, null, 'prehľad až po odhalení víťaza');
 await call('POST', '/reveal', { step: 99 });
 r = await call('GET', '/state');
 assert.equal(r.data.reveal.length, 3);
 assert.equal(r.data.reveal[0].author, 'Peter');
+assert.equal(r.data.matrix.rows.length, 4);
 
 // Odomknutie: token prestane platiť, známky ostanú
 await call('POST', '/admin/unlock', { voterId: mario.id }, A);

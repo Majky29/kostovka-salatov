@@ -13,7 +13,8 @@ odhaľuje poradie od posledného miesta až po víťaza.
 - Organizátor môže súťaž **reštartovať**: známky aj prihlásenia sa zmažú, hráči ostanú a všetci hodnotia odznova.
 - Známky sú tajné až do uzavretia súťaže.
 - Poradie podľa **súčtu bodov**; pri zhode rozhoduje viac desiatok, potom deviatok atď.
-- Výsledky sa odhaľujú na **televízore** od posledného miesta po víťaza (Šalát č. X – Meno, body, najvyššia známka).
+- Výsledky sa odhaľujú na **televízore** od posledného miesta po víťaza (Šalát č. X – Meno, body, najvyššia a najnižšia známka).
+- Po odhalení víťaza je k dispozícii **celkový prehľad bodovania** (tabuľka: kto dal ktorému šalátu koľko) na televízore, telefónoch aj v admine.
 - Meno sa po výbere zamkne na danom telefóne; organizátor ho vie odomknúť (známky ostanú).
 
 ## Adresy

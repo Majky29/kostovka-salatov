@@ -55,7 +55,7 @@
         <div class="num">${r.saladNum}</div>
         <div class="grow">
           <div class="res-title">Šalát č. ${r.saladNum} – ${esc(r.author)}</div>
-          <div class="muted small">Najvyššia známka: ${r.max}</div>
+          <div class="muted small">Najvyššia známka: <strong>${r.max}</strong> · Najnižšia: <strong>${r.min}</strong></div>
         </div>
         <div class="avg">${r.total}<span class="small muted"> ${bodov(r.total)}</span></div>
       </div>`).join('');
@@ -63,6 +63,24 @@
     return `<div class="results ${opts.present ? 'present' : ''}">
       ${left > 0 && opts.showLeft !== false ? `<p class="muted center">Zostáva odhaliť ${left} ${left === 1 ? 'miesto' : left < 5 ? 'miesta' : 'miest'}…</p>` : ''}
       ${items}</div>`;
+  }
+
+  // Celkový prehľad bodovania: riadky = hodnotitelia, stĺpce = šaláty.
+  function matrixHtml(m) {
+    if (!m) return '';
+    const head = m.salads.map((c) => `<th class="c"><div class="mx-num">${c.saladNum}</div><div class="mx-author">${esc(c.author)}</div></th>`).join('');
+    const rows = m.rows.map((r) => `<tr><th class="mx-name">${r.kind === 'spectator' ? '👀 ' : ''}${esc(r.name)}</th>${m.salads.map((c) => {
+      if (c.saladNum === r.saladNum) return '<td class="c mx-own" title="Vlastný šalát">–</td>';
+      const v = r.scores[c.saladNum];
+      return `<td class="c ${v === 10 ? 'mx-ten' : ''}">${v ?? ''}</td>`;
+    }).join('')}</tr>`).join('');
+    const totals = m.salads.map((c) => `<td class="c"><strong>${c.total ?? ''}</strong></td>`).join('');
+    const places = m.salads.map((c) => `<td class="c">${c.place === 1 ? '🏆' : (c.place ?? '') + '.'}</td>`).join('');
+    return `<div class="mx-wrap"><table class="mx">
+      <thead><tr><th class="mx-name">Hodnotiteľ / Šalát</th>${head}</tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><th class="mx-name">Spolu bodov</th>${totals}</tr><tr><th class="mx-name">Miesto</th>${places}</tr></tfoot>
+    </table></div>`;
   }
 
   // =====================================================================
@@ -242,7 +260,8 @@
         <h2>🔒 Súťaž je uzavretá</h2>
         <p class="muted">${s.reveal.length ? (s.reveal.length >= s.revealTotal ? 'Konečné výsledky:' : 'Vyhodnotenie práve prebieha na televízore:') : 'Výsledky sa ukážu na televízore. Tu sa objavia tiež.'}</p>
       </div>
-      ${resultsHtml(s.reveal, s.revealTotal, { showLeft: s.reveal.length > 0 })}`;
+      ${resultsHtml(s.reveal, s.revealTotal, { showLeft: s.reveal.length > 0 })}
+      ${s.matrix ? `<div class="card" style="margin-top:14px"><h2>📊 Celkový prehľad bodovania</h2>${matrixHtml(s.matrix)}</div>` : ''}`;
   }
 
   // =====================================================================
@@ -251,6 +270,7 @@
   let tState = null;
   let tLastJson = '';
   let tBusy = false;
+  let tvShowMatrix = false;
 
   async function tvLoad() {
     try {
@@ -301,11 +321,21 @@
       const done = step >= total;
       const winner = done ? s.reveal.find((r) => r.place === 1) : null;
       const nextPlace = total - step;
+      if (!done) tvShowMatrix = false;
+      if (done && tvShowMatrix && s.matrix) {
+        app.innerHTML = `
+          <h2 class="tv-title center">📊 Celkový prehľad bodovania</h2>
+          <div class="present-mx">${matrixHtml(s.matrix)}</div>
+          <div class="row" style="justify-content:center;margin-top:18px"><button id="tvMx" class="tv-btn">🏆 Späť na poradie</button></div>`;
+        document.getElementById('tvMx').onclick = () => { tvShowMatrix = false; tvRender(); };
+        return;
+      }
       app.innerHTML = `
         ${winner ? `<div class="winner">🏆 Víťaz: Šalát č. ${winner.saladNum} – ${esc(winner.author)} 🏆</div>` : ''}
         ${resultsHtml(s.reveal, total, { present: true, showLeft: false })}
         <div class="row" style="justify-content:center;margin-top:18px">
           ${!done ? `<button id="tvNext" class="tv-btn">${nextPlace === 1 ? '🏆 Odhaliť víťaza' : '🎁 Odhaliť ' + nextPlace + '. miesto'}</button>` : ''}
+          ${done && s.matrix ? '<button id="tvMx" class="tv-btn" style="background:var(--green)">📊 Celkový prehľad</button>' : ''}
           <button id="tvBack" class="secondary">↩︎ Späť o krok</button>
         </div>`;
     }
@@ -313,6 +343,8 @@
     if (next) next.onclick = () => tvReveal(step + 1);
     const back = document.getElementById('tvBack');
     if (back) back.onclick = () => tvReveal(step - 1);
+    const mx = document.getElementById('tvMx');
+    if (mx) mx.onclick = () => { tvShowMatrix = true; tvRender(); };
   }
 
   async function tvReveal(step) {
@@ -330,6 +362,7 @@
     if (!localStorage.getItem(TV_KEY) || isAdmin() || !tState || tState.status !== 'closed') return;
     if (['Enter', ' ', 'ArrowRight', 'PageDown'].includes(e.key)) {
       if (tState.revealStep < tState.revealTotal) { e.preventDefault(); tvReveal(tState.revealStep + 1); }
+      else if (tState.matrix) { e.preventDefault(); tvShowMatrix = !tvShowMatrix; tvRender(); }
     }
   }
   document.addEventListener('keydown', tvKeys);
@@ -384,7 +417,7 @@
   const STATUS_TEXT = { setup: '📝 Príprava', open: '🗳️ Hodnotí sa', closed: '🔒 Uzavreté' };
 
   function adminRender() {
-    const { meta, progress, results } = aState;
+    const { meta, progress, results, matrix } = aState;
     who.textContent = 'Organizátor';
     app.className = 'wide';
 
@@ -437,7 +470,8 @@
     resEl.innerHTML = !results
       ? '<h2>Výsledky</h2><p class="muted">Výsledky budú k dispozícii po uzavretí súťaže.</p>'
       : `<h2>Výsledky</h2><details ${wasOpen ? 'open' : ''}><summary>Zobraziť celé poradie (pozor, prezradí víťaza)</summary>
-          <div style="margin-top:10px">${resultsHtml(results, results.length, { showLeft: false })}</div></details>`;
+          <div style="margin-top:10px">${resultsHtml(results, results.length, { showLeft: false })}</div>
+          <h2 style="margin-top:16px">📊 Celkový prehľad bodovania</h2>${matrixHtml(matrix)}</details>`;
 
     if (!editorDirty) renderEditor(meta);
 
