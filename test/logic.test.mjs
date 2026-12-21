@@ -286,6 +286,30 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   assert.equal(st2.detectives, undefined, 'bez hádania nie sú detektívi');
 }
 
+// Organizátor netipuje
+{
+  await call('POST', '/admin/reset', {}, A);
+  r = await call('POST', '/admin/players', { players: [{ name: 'Org', saladNum: 1, organizer: true }, { name: 'Eva', saladNum: 2 }] }, A);
+  const [org, eva] = r.data.meta.players;
+  assert.equal(org.organizer, true);
+  assert.equal(eva.organizer, undefined);
+  await call('POST', '/admin/settings', { settings: { guessing: true, stats: true } }, A);
+  await call('POST', '/admin/status', { status: 'open' }, A);
+  const to = (await call('POST', '/claim', { playerId: org.id })).data.token;
+  const te = (await call('POST', '/claim', { playerId: eva.id })).data.token;
+  assert.equal((await call('GET', '/state', null, { 'x-token': to })).data.me.organizer, true);
+  assert.equal((await call('POST', '/guess', { guesses: { 1: org.id, 2: eva.id } }, { 'x-token': to })).status, 409);
+  r = await call('POST', '/submit', { scores: { 1: 5, 2: 7 } }, { 'x-token': to });
+  assert.equal(r.status, 200, 'organizátor odošle známky bez tipov');
+  assert.equal((await call('POST', '/submit', { scores: { 1: 6, 2: 8 }, guesses: { 1: org.id, 2: eva.id } }, { 'x-token': te })).status, 200);
+  r = await call('GET', '/admin/state', null, A);
+  assert.equal(r.data.progress.find((p) => p.name === 'Org').organizer, true);
+  await call('POST', '/admin/status', { status: 'closed' }, A);
+  for (let i = 1; i <= 2; i++) await call('POST', '/reveal', { step: i });
+  const det = (await call('GET', '/state')).data.stats.detectives;
+  assert.deepEqual(det.map((d) => d.name), ['Eva'], 'organizátor nie je v tipovaní');
+}
+
 // Galéria
 {
   const up = (body, headers) => handle(new Request('https://x.test/api/admin/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg', ...headers }, body }), store);
