@@ -198,8 +198,12 @@
 
   function playerChoose() {
     const s = pState;
-    const btn = (p) =>
-      `<button data-claim="${p.id}" class="${p.spectator ? 'spect' : ''} ${p.claimed ? 'taken' : ''}" ${p.claimed ? 'disabled' : ''}>${esc(p.name)}${p.claimed ? '<br><span class="small">už prihlásený</span>' : ''}</button>`;
+    // Stav: voľné meno, práve hodnotí (prihlásený), odoslal.
+    const btn = (p) => {
+      const state = p.submitted ? 'sent' : p.claimed ? 'busy' : '';
+      const label = p.submitted ? '<span class="st-chip sent">✅ odoslané</span>' : p.claimed ? '<span class="st-chip busy">✍️ práve hodnotí</span>' : '';
+      return `<button data-claim="${p.id}" class="${p.spectator ? 'spect' : ''} ${state ? 'taken ' + state : ''}" ${state ? 'disabled' : ''}>${esc(p.name)}${label}</button>`;
+    };
     const parts = shuffled(s.players.filter((p) => !p.spectator)).map(btn).join('');
     const specs = shuffled(s.players.filter((p) => p.spectator)).map(btn).join('');
     app.innerHTML = `
@@ -499,6 +503,19 @@
     }
   }
 
+  // Prehľad na televízore: kto ešte nie je prihlásený, kto práve hodnotí a kto už odoslal.
+  function tvBoard(s) {
+    const groups = [
+      ['sent', '✅ Odoslali', s.players.filter((p) => p.submitted)],
+      ['busy', '✍️ Práve hodnotia', s.players.filter((p) => p.claimed && !p.submitted)],
+      ['idle', '⏳ Ešte sa neprihlásili', s.players.filter((p) => !p.claimed && !p.submitted)],
+    ];
+    return `<div class="tv-board">${groups.map(([cls, title, list]) => `
+      <div class="tv-group g-${cls}"><div class="tv-group-title">${title} <span>${list.length}</span></div>
+        <div class="tv-names">${list.length ? list.map((p) => `<span class="tv-name ${cls}">${p.spectator ? '👀 ' : ''}${esc(p.name)}</span>`).join('') : '<span class="muted small">nikto</span>'}</div>
+      </div>`).join('')}</div>`;
+  }
+
   function tvRender() {
     const s = tState;
     const prevFocus = focusKey(document.activeElement);
@@ -517,7 +534,8 @@
             <p class="tv-status">${s.status === 'open' ? '🗳️ Hodnotí sa…' : '⏳ Čakáme na začiatok'}</p>
             ${s.status === 'open' ? `
               <p class="tv-count"><strong>${s.submittedCount}</strong> z ${s.voterCount} odoslalo hodnotenie</p>
-              <div class="progress tv-progress"><div style="width:${pct}%"></div></div>` : ''}
+              <div class="progress tv-progress"><div style="width:${pct}%"></div></div>
+              ${tvBoard(s)}` : ''}
             <p class="muted">Výsledky sa tu zobrazia po uzavretí súťaže.</p>
             <a class="hist-link" href="#historia" style="text-align:left;padding:0">🏆 História minulých ročníkov</a>
             <div class="row" style="margin-top:14px">${fsBtn()}</div>
