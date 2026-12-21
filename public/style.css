@@ -334,3 +334,8 @@ button.gal-th:hover img { transform: scale(1.05); }
 .lb-prev { left: 14px; top: 50%; transform: translateY(-50%); }
 .lb-next { right: 14px; top: 50%; transform: translateY(-50%); }
 .lb-count { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: #ddd; font-size: .9rem; }
+
+.guess-inline { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e4dccb; }
+.guess-inline label { white-space: nowrap; }
+.guess-inline select, .guess-row select { font-size: 1rem; padding: 10px; border-radius: 10px; border: 1px solid #cfd8d2; background: #fff; min-width: 0; }
+.music-box + .music-box { margin-top: 10px; }

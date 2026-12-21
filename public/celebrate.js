@@ -1,5 +1,5 @@
-/* Oslava víťaza: konfety, ohňostroj s praskaním, potlesk (syntetizovaný) a voliteľná vlastná skladba.
-   Použitie: Celebration.run({ confetti, fireworks, applause, music, musicUrl, musicStart, musicLength, quiet }) */
+/* Oslava víťaza: konfety, ohňostroj, potlesk (syntetizovaný) a voliteľná vlastná skladba.
+   Použitie: Celebration.run({ confetti, fireworks, applause, applauseUrl, music, musicUrl, musicStart, musicLength, quiet }) */
 (function () {
   'use strict';
 
@@ -26,36 +26,35 @@
     return buf;
   }
 
-  // Krátke "puk/prask" pre ohňostroj.
+  // Tlmený výbuch ohňostroja (hlboké "bum", bez praskania).
   function pop(volume) {
     const ac = audio();
     if (!ac) return;
     const t = ac.currentTime;
+    // šum cez dolnú priepusť = rachot výbuchu
     const src = ac.createBufferSource();
-    src.buffer = noiseBuffer(ac, 0.25);
-    const bp = ac.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 900 + Math.random() * 1600;
-    bp.Q.value = 0.9;
+    src.buffer = noiseBuffer(ac, 1.2);
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(700, t);
+    lp.frequency.exponentialRampToValueAtTime(120, t + 0.9);
     const g = ac.createGain();
-    g.gain.setValueAtTime(volume, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    src.connect(bp).connect(g).connect(ac.destination);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(volume, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+    src.connect(lp).connect(g).connect(ac.destination);
     src.start(t);
-    // praskanie po výbuchu
-    for (let i = 0; i < 9; i++) {
-      const s2 = ac.createBufferSource();
-      s2.buffer = noiseBuffer(ac, 0.03);
-      const hp = ac.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 3000;
-      const g2 = ac.createGain();
-      const tt = t + 0.25 + Math.random() * 0.6;
-      g2.gain.setValueAtTime(volume * 0.35, tt);
-      g2.gain.exponentialRampToValueAtTime(0.001, tt + 0.03);
-      s2.connect(hp).connect(g2).connect(ac.destination);
-      s2.start(tt);
-    }
+    // hlboký úder
+    const o = ac.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(90 + Math.random() * 30, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.5);
+    const og = ac.createGain();
+    og.gain.setValueAtTime(volume * 0.8, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    o.connect(og).connect(ac.destination);
+    o.start(t);
+    o.stop(t + 0.65);
   }
 
   // Potlesk: veľa krátkych tlesknutí s náhodným časovaním, nábeh a doznenie.
@@ -108,8 +107,16 @@
       }, 150);
     }, fadeAt);
   }
+  // Vlastný nahratý potlesk sa prehrá celý.
+  let applauseEl = null;
+  function playApplause(url) {
+    if (applauseEl) applauseEl.pause();
+    applauseEl = new Audio(url);
+    applauseEl.play().catch(() => {});
+  }
   function stopMusic() {
     if (musicEl) { musicEl.pause(); musicEl = null; }
+    if (applauseEl) { applauseEl.pause(); applauseEl = null; }
   }
 
   // ---------- vizuálne efekty na plátne ----------
@@ -128,7 +135,10 @@
   function run(opts) {
     const o = Object.assign({ confetti: true, fireworks: true, applause: true, music: false, duration: 9 }, opts || {});
     stop();
-    if (o.applause && !o.quiet) applause(Math.min(o.duration, 8));
+    if (o.applause && !o.quiet) {
+      if (o.applauseUrl) playApplause(o.applauseUrl);
+      else applause(Math.min(o.duration, 8));
+    }
     if (o.music && o.musicUrl && !o.quiet) playMusic(o.musicUrl, o.musicStart, o.musicLength);
     if (reduceMotion || (!o.confetti && !o.fireworks)) return;
 

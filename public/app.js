@@ -59,6 +59,7 @@
       Celebration.run({
         confetti: st.confetti, fireworks: st.fireworks && !quiet, applause: st.applause, quiet,
         music: st.music && !!s.music, musicUrl: s.music ? '/api/music?v=' + s.music.v : null,
+        applauseUrl: s.applauseFile ? '/api/applause?v=' + s.applauseFile.v : null,
         musicStart: st.musicStart, musicLength: st.musicLength,
       });
     }
@@ -178,6 +179,8 @@
       }
       const j = JSON.stringify(s);
       if (j === pLastJson) return;
+      // Kým má hráč otvorený výber mena, neprekresľovať (zavrel by sa mu).
+      if (pState && document.activeElement && document.activeElement.matches('select[data-guess]') && s.status === pState.status) return;
       pLastJson = j;
       pState = s;
       playerRender();
@@ -239,8 +242,10 @@
     if (draft === null) draft = {};
 
     const mine = s.salads; // hodnotí sa aj vlastný šalát, do bodov sa nepočíta
+    const guessing = s.settings.guessing && !s.myGuesses;
     const done = mine.filter((n) => draft[n]).length;
-    const complete = done === mine.length && mine.length > 0;
+    const gDone = guessing ? mine.filter((n) => gDraft[n]).length : mine.length;
+    const complete = done === mine.length && gDone === mine.length && mine.length > 0;
     const banner = s.status === 'setup'
       ? '<div class="card center"><strong>⏳ Hodnotenie sa ešte nezačalo.</strong><br><span class="muted small">Keď ho organizátor spustí, tlačidlá sa odomknú samé.</span></div>' : '';
     const cards = mine.map((n) => {
@@ -250,26 +255,28 @@
       return `<div class="card salad ${cur ? 'done' : ''}">
         <div class="salad-head"><div class="num">${n}</div>
           <div><strong>Šalát č. ${n}</strong><div class="muted small">${cur ? 'Tvoja známka: <strong>' + cur + '</strong>' : 'Zatiaľ nehodnotené'}</div></div></div>
-        <div class="scores">${btns}</div></div>`;
+        <div class="scores">${btns}</div>
+        ${guessing ? `<div class="guess-inline"><label class="small muted" for="g${n}">🕵️ Kto ho priniesol?</label>${guessSelect(n, !open)}</div>` : ''}</div>`;
     }).join('');
     app.innerHTML = `
       ${banner}
       <div class="card sticky-progress">
-        <div class="row"><strong class="grow">Vybrané ${done} z ${mine.length}</strong>
+        <div class="row"><strong class="grow">Ohodnotené ${done} z ${mine.length}${guessing ? ` · 🕵️ tipy ${gDone} z ${mine.length}` : ''}</strong>
 </div>
-        <div class="progress" style="margin-top:8px"><div style="width:${mine.length ? (done / mine.length) * 100 : 0}%"></div></div>
+        <div class="progress" style="margin-top:8px"><div style="width:${mine.length ? ((done + gDone) / (2 * mine.length)) * 100 : 0}%"></div></div>
       </div>
       ${cards}
       <div class="card">
         <button id="submitBtn" class="big ${confirmSubmit ? 'danger' : ''}" ${open && complete && !sending ? '' : 'disabled'}>${confirmSubmit ? '⚠️ Naozaj odoslať? Ťukni znova' : '📨 Odoslať hodnotenie'}</button>
-        ${open && !complete ? `<p class="muted small center" style="margin:8px 0 0">Najprv ohodnoť všetky šaláty (chýba ${mine.length - done}).</p>` : ''}
-        ${open && complete ? '<p class="muted small center" style="margin:8px 0 0">Po odoslaní sa známky už nedajú zmeniť.</p>' : ''}
+        ${open && !complete ? `<p class="muted small center" style="margin:8px 0 0">${done < mine.length ? `Najprv ohodnoť všetky šaláty (chýba ${mine.length - done}).` : `Doplň ešte tipy, kto čo priniesol (chýba ${mine.length - gDone}).`}</p>` : ''}
+        ${open && complete ? `<p class="muted small center" style="margin:8px 0 0">Po odoslaní sa známky${guessing ? ' ani tipy' : ''} už nedajú zmeniť.</p>` : ''}
       </div>`;
     app.querySelectorAll('[data-score]').forEach((b) => b.addEventListener('click', () => {
       draft[b.dataset.salad] = Number(b.dataset.score);
       confirmSubmit = false;
       playerRender();
     }));
+    bindGuessSelects(() => { confirmSubmit = false; });
     document.getElementById('submitBtn').addEventListener('click', () => {
       if (!confirmSubmit) { confirmSubmit = true; playerRender(); return; }
       confirmSubmit = false;
@@ -281,8 +288,10 @@
     sending = true;
     playerRender();
     try {
-      const r = await api('POST', '/submit', { scores: draft });
+      const guessing = pState.settings.guessing && !pState.myGuesses;
+      const r = await api('POST', '/submit', guessing ? { scores: draft, guesses: gDraft } : { scores: draft });
       pState.myScores = r.myScores;
+      if (r.myGuesses) { pState.myGuesses = r.myGuesses; gDraft = {}; }
       pState.mySubmitted = true;
       draft = null;
       window.scrollTo(0, 0);
@@ -318,7 +327,6 @@
   function guessHtml() {
     const s = pState;
     // Háda každý šalát vrátane svojho a v zozname je aj on sám, aby sa nič neprezradilo.
-    const authors = s.players.filter((p) => !p.spectator);
     const salads = s.salads;
     if (s.myGuesses) {
       const nameOf = Object.fromEntries(s.players.map((p) => [p.id, p.name]));
@@ -327,25 +335,35 @@
         <p class="muted small">Koľko si uhádol, sa dozvieš v štatistikách po vyhodnotení.</p></div>`;
     }
     if (!s.settings.guessing || s.status !== 'open' || !salads.length) return '';
-    const chosen = Object.values(gDraft);
-    const opts = (n) => `<option value="">– vyber –</option>${shuffled(authors).map((a) => `<option value="${a.id}" ${gDraft[n] === a.id ? 'selected' : ''}>${esc(a.name)}${gDraft[n] !== a.id && chosen.includes(a.id) ? ' ✓' : ''}</option>`).join('')}`;
     const done = salads.filter((n) => gDraft[n]).length;
     return `<div class="card guess">
       <h2>🕵️ Hádaj, kto priniesol ktorý šalát</h2>
-      <p class="muted small">Bonusová hra, do bodov sa nepočíta. Tipuj všetky šaláty, aj ten svoj (aby si sa neprezradil). Tipy sa dajú odoslať len raz. ✓ označuje meno, ktoré si už použil.</p>
-      ${salads.map((n) => `<div class="guess-row"><div class="num">${n}</div><select data-guess="${n}" class="grow">${opts(n)}</select></div>`).join('')}
+      <p class="muted small">Bonusová hra, do bodov sa nepočíta. Tipuj všetky šaláty, aj ten svoj (aby si sa neprezradil). Každé meno môže byť len raz. Tipy sa dajú odoslať len raz.</p>
+      ${salads.map((n) => `<div class="guess-row"><div class="num">${n}</div>${guessSelect(n)}</div>`).join('')}
       <button id="guessBtn" class="big ${gConfirm ? 'danger' : ''}" style="margin-top:12px" ${done === salads.length ? '' : 'disabled'}>${gConfirm ? '⚠️ Naozaj odoslať tipy? Ťukni znova' : '🕵️ Odoslať tipy'}</button>
       ${done < salads.length ? `<p class="muted small center" style="margin:8px 0 0">Chýba ešte ${salads.length - done}.</p>` : ''}
     </div>`;
   }
-  function bindGuess() {
+  // Výber autora: meno použité pri inom šaláte je v ponuke zakázané (každý priniesol jeden šalát).
+  function guessSelect(n, disabled) {
+    const s = pState;
+    const usedAt = {};
+    for (const [k, id] of Object.entries(gDraft)) if (Number(k) !== n) usedAt[id] = k;
+    const authors = shuffled(s.players.filter((p) => !p.spectator));
+    return `<select data-guess="${n}" id="g${n}" class="grow" ${disabled ? 'disabled' : ''}><option value="">– vyber meno –</option>${authors.map((a) =>
+      `<option value="${a.id}" ${gDraft[n] === a.id ? 'selected' : ''} ${usedAt[a.id] ? 'disabled' : ''}>${esc(a.name)}${usedAt[a.id] ? ` (už pri č. ${usedAt[a.id]})` : ''}</option>`).join('')}</select>`;
+  }
+  function bindGuessSelects(onChange) {
     app.querySelectorAll('[data-guess]').forEach((sel) => (sel.onchange = () => {
       if (sel.value) gDraft[sel.dataset.guess] = sel.value; else delete gDraft[sel.dataset.guess];
-      gConfirm = false;
+      onChange();
       const y = window.scrollY;
       playerRender();
       window.scrollTo(0, y);
     }));
+  }
+  function bindGuess() {
+    bindGuessSelects(() => { gConfirm = false; });
     const b = document.getElementById('guessBtn');
     if (b) b.onclick = async () => {
       if (!gConfirm) { gConfirm = true; playerRender(); return; }
@@ -635,19 +653,16 @@
       <p class="muted small" style="margin:12px 0 8px">Oslava sa spustí na televízore pri odhalení víťaza. Telefóny ukážu len konfety.</p>
       <div class="chk-grid">
         ${chk('confetti', '🎊 Konfety')}
-        ${chk('fireworks', '🎆 Ohňostroj s praskaním')}
+        ${chk('fireworks', '🎆 Ohňostroj so zvukom')}
         ${chk('applause', '👏 Potlesk')}
         ${chk('music', '🎵 Hudba')}
       </div>
-      <div class="music-box">
-        ${meta.music ? `<div class="row"><span class="grow">🎵 <strong>${esc(meta.music.name)}</strong> <span class="muted small">(${meta.music.size >= 1048576 ? (meta.music.size / 1048576).toFixed(1) + ' MB' : Math.round(meta.music.size / 1024) + ' kB'})</span></span><button class="secondary small" id="musicDel">Odstrániť</button></div>`
-          : '<p class="muted small" style="margin:0 0 8px">Zatiaľ nie je nahratá žiadna skladba. Nahraj si vlastný MP3 súbor (najviac 4,5 MB).</p>'}
-        <div class="row" style="margin-top:8px"><input type="file" id="musicFile" accept="audio/*" class="grow"><button class="secondary" id="musicUp">Nahrať</button></div>
+      ${soundBox('music', meta.music, '🎵 Skladba', 'Zatiaľ nie je nahratá žiadna skladba. Nahraj si vlastný MP3 súbor (najviac 4,5 MB).', `
         <div class="row" style="margin-top:8px">
           <label class="small">Hrať od sekundy <input type="number" id="mStart" min="0" step="0.5" value="${st.musicStart}" style="width:90px"></label>
           <label class="small">Dĺžka (s) <input type="number" id="mLen" min="3" max="300" value="${st.musicLength}" style="width:80px"></label>
-        </div>
-      </div>
+        </div>`)}
+      ${soundBox('applause', meta.applauseFile, '👏 Potlesk', 'Bez nahratého súboru hrá zabudovaný potlesk. Môžeš nahrať vlastný (najviac 4,5 MB), prehrá sa celý.', '')}
       <div class="row" style="margin-top:12px">
         <button id="partySave" class="grow">Uložiť nastavenia</button>
         <button id="partyTest" class="secondary">▶️ Vyskúšať</button>
@@ -667,33 +682,43 @@
     };
     el.querySelector('#partyTest').onclick = () => {
       const st2 = read();
-      Celebration.run({ ...st2, music: st2.music && !!meta.music, musicUrl: meta.music ? '/api/music?v=' + meta.music.v : null });
+      Celebration.run({ ...st2, music: st2.music && !!meta.music, musicUrl: meta.music ? '/api/music?v=' + meta.music.v : null, applauseUrl: meta.applauseFile ? '/api/applause?v=' + meta.applauseFile.v : null });
     };
     el.querySelector('#partyStop').onclick = () => { Celebration.stop(); Celebration.stopMusic(); };
-    el.querySelector('#musicUp').onclick = async () => {
-      const f = el.querySelector('#musicFile').files[0];
+    el.querySelectorAll('[data-sound-up]').forEach((btn) => (btn.onclick = async () => {
+      const kind = btn.dataset.soundUp;
+      const f = el.querySelector(`[data-sound-file="${kind}"]`).files[0];
       if (!f) return toast('Najprv vyber súbor.', true);
       if (f.size > 4.5 * 1048576) return toast('Súbor je príliš veľký (najviac 4,5 MB).', true);
       toast('Nahrávam…');
       try {
         await adminApi('POST', '/settings', { settings: read() }); // aby sa neprepísali práve zadané hodnoty
-        const res = await fetch('/api/admin/music', {
+        const res = await fetch('/api/admin/' + kind, {
           method: 'POST', body: f,
           headers: { 'content-type': f.type || 'audio/mpeg', 'x-file-name': encodeURIComponent(f.name), 'x-admin-pin': localStorage.getItem(PIN_KEY) || '' },
         });
         const d = await res.json();
         if (!res.ok) throw new Error(d.error || 'Nahrávanie zlyhalo.');
-        toast('Skladba nahratá.');
+        toast(kind === 'music' ? 'Skladba nahratá.' : 'Potlesk nahratý.');
       } catch (e) { toast(e.message, true); }
       partyDirty = false;
       adminLoad();
-    };
-    const del = el.querySelector('#musicDel');
-    if (del) del.onclick = async () => {
-      try { await adminApi('DELETE', '/music'); toast('Skladba odstránená.'); } catch (e) { toast(e.message, true); }
+    }));
+    el.querySelectorAll('[data-sound-del]').forEach((btn) => (btn.onclick = async () => {
+      try { await adminApi('DELETE', '/' + btn.dataset.soundDel); toast('Súbor odstránený.'); } catch (e) { toast(e.message, true); }
       partyDirty = false;
       adminLoad();
-    };
+    }));
+  }
+  const fileSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.round(n / 1024) + ' kB');
+  function soundBox(kind, info, title, emptyText, extra) {
+    return `<div class="music-box">
+        <div class="small" style="margin-bottom:6px"><strong>${title}</strong></div>
+        ${info ? `<div class="row"><span class="grow">📁 <strong>${esc(info.name)}</strong> <span class="muted small">(${fileSize(info.size)})</span></span><button class="secondary small" data-sound-del="${kind}">Odstrániť</button></div>`
+          : `<p class="muted small" style="margin:0 0 8px">${emptyText}</p>`}
+        <div class="row" style="margin-top:8px"><input type="file" data-sound-file="${kind}" accept="audio/*" class="grow"><button class="secondary" data-sound-up="${kind}">Nahrať</button></div>
+        ${extra}
+      </div>`;
   }
 
   // ---------- história v admine ----------

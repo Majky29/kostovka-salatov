@@ -200,6 +200,15 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   r = await call('GET', '/state');
   assert.equal(r.data.music.name, 'refrén.mp3', 'skladba ostane po resete');
   assert.equal(r.data.settings.applause, false, 'nastavenia ostanú po resete');
+  const ap = await handle(new Request('https://x.test/api/admin/applause', { method: 'POST', headers: { ...A, 'content-type': 'audio/mpeg', 'x-file-name': 'potlesk.mp3' }, body: new Uint8Array([7, 8]) }), store);
+  assert.equal(ap.status, 200);
+  assert.equal((await call('GET', '/state')).data.applauseFile.name, 'potlesk.mp3');
+  assert.deepEqual([...new Uint8Array(await (await handle(new Request('https://x.test/api/applause'), store)).arrayBuffer())], [7, 8]);
+  assert.equal((await call('GET', '/state')).data.music.name, 'refrén.mp3', 'skladba ostala');
+  await call('POST', '/admin/restart', {}, A);
+  assert.equal((await call('GET', '/state')).data.applauseFile.name, 'potlesk.mp3', 'potlesk ostane po reštarte');
+  await handle(new Request('https://x.test/api/admin/applause', { method: 'DELETE', headers: A }), store);
+  assert.equal((await handle(new Request('https://x.test/api/applause'), store)).status, 404);
   await handle(new Request('https://x.test/api/admin/music', { method: 'DELETE', headers: A }), store);
   assert.equal((await handle(new Request('https://x.test/api/music'), store)).status, 404);
 }
@@ -241,7 +250,8 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   assert.deepEqual(r.data.myGuesses, { 1: ada.id, 2: bob.id, 3: cyr.id });
   assert.equal((await guess('Ada', { 2: bob.id, 3: cyr.id })).status, 409, 'tipy len raz');
   assert.equal((await guess('Dana', { 1: bob.id, 2: ada.id, 3: cyr.id })).status, 200);
-  assert.equal((await guess('Bob', { 1: cyr.id, 2: cyr.id, 3: ada.id })).status, 200);
+  assert.equal((await guess('Bob', { 1: cyr.id, 2: cyr.id, 3: ada.id })).status, 400, 'to isté meno dvakrát');
+  assert.equal((await guess('Bob', { 1: cyr.id, 2: bob.id, 3: ada.id })).status, 200);
   r = await call('GET', '/state', null, { 'x-token': t.Ada });
   assert.deepEqual(r.data.myGuesses, { 1: ada.id, 2: bob.id, 3: cyr.id });
   assert.equal(r.data.stats, null, 'štatistiky až po vyhodnotení');
@@ -250,7 +260,11 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   assert.equal(r.data.progress.find((p) => p.name === 'Cyril').guessed, false);
   await submit(t.Ada, { 1: 3, 2: 9, 3: 9 });
   await submit(t.Bob, { 1: 6, 2: 10, 3: 2 });
-  await submit(t.Cyril, { 1: 7, 2: 8, 3: 4 });
+  assert.equal((await submit(t.Cyril, { 1: 7, 2: 8, 3: 4 })).status, 400, 'pri zapnutom hádaní treba aj tipy');
+  assert.equal((await call('POST', '/submit', { scores: { 1: 7, 2: 8, 3: 4 }, guesses: { 1: bob.id, 2: bob.id, 3: cyr.id } }, { 'x-token': t.Cyril })).status, 400);
+  r = await call('POST', '/submit', { scores: { 1: 7, 2: 8, 3: 4 }, guesses: { 1: bob.id, 2: ada.id, 3: cyr.id } }, { 'x-token': t.Cyril });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.myGuesses, { 1: bob.id, 2: ada.id, 3: cyr.id });
   await submit(t.Dana, { 1: 5, 2: 9, 3: 10 });
   await call('POST', '/admin/status', { status: 'closed' }, A);
   assert.equal((await guess('Cyril', { 1: ada.id, 2: bob.id })).status, 409, 'po uzavretí sa nehádá');
@@ -263,7 +277,7 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   assert.equal(st.unanimous.saladNum, 2);     // 9,8,9
   assert.equal(st.selfCritic.name, 'Ada');    // dal si 3
   assert.equal(st.selfFan.name, 'Bob');       // 10 vs 8.67
-  assert.deepEqual(st.detectives.map((d) => [d.name, d.correct, d.total]), [['Ada', 2, 2], ['Dana', 1, 3], ['Bob', 0, 2]], 'vlastný šalát sa do skóre nepočíta');
+  assert.deepEqual(st.detectives.map((d) => [d.name, d.correct, d.total]), [['Ada', 2, 2], ['Dana', 1, 3], ['Bob', 0, 2], ['Cyril', 0, 2]], 'vlastný šalát sa do skóre nepočíta');
   assert.equal(st.detectives.find((d) => d.name === 'Ada').tips[1].name, 'Ada');
   await call('POST', '/admin/settings', { settings: { guessing: false, stats: false } }, A);
   assert.equal((await call('GET', '/state')).data.stats, null, 'štatistiky vypnuté');
