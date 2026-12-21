@@ -201,7 +201,7 @@
     // Stav: voľné meno, práve hodnotí (prihlásený), odoslal.
     const btn = (p) => {
       const state = p.submitted ? 'sent' : p.claimed ? 'busy' : '';
-      const label = p.submitted ? '<span class="st-chip sent">✅ odoslané</span>' : p.claimed ? '<span class="st-chip busy">✍️ práve hodnotí</span>' : '';
+      const label = p.submitted ? '<span class="st-chip sent">odoslané</span>' : p.claimed ? '<span class="st-chip busy">práve hodnotí</span>' : '';
       return `<button data-claim="${p.id}" class="${p.spectator ? 'spect' : ''} ${state ? 'taken ' + state : ''}" ${state ? 'disabled' : ''}>${esc(p.name)}${label}</button>`;
     };
     const parts = shuffled(s.players.filter((p) => !p.spectator)).map(btn).join('');
@@ -506,13 +506,13 @@
   // Prehľad na televízore: kto ešte nie je prihlásený, kto práve hodnotí a kto už odoslal.
   function tvBoard(s) {
     const groups = [
-      ['idle', '⏳ Ešte sa neprihlásili', s.players.filter((p) => !p.claimed && !p.submitted)],
-      ['busy', '✍️ Práve hodnotia', s.players.filter((p) => p.claimed && !p.submitted)],
-      ['sent', '✅ Odoslali', s.players.filter((p) => p.submitted)],
+      ['idle', '🟢 Môžu sa pripojiť', s.players.filter((p) => !p.claimed && !p.submitted)],
+      ['busy', '🟠 Práve hodnotia', s.players.filter((p) => p.claimed && !p.submitted)],
+      ['sent', '🔴 Odoslali', s.players.filter((p) => p.submitted)],
     ];
     return `<div class="tv-board">${groups.map(([cls, title, list]) => `
       <div class="tv-group g-${cls}"><div class="tv-group-title">${title} <span>${list.length}</span></div>
-        <div class="tv-names">${list.length ? list.map((p) => `<span class="tv-name ${cls}${p.spectator ? ' spect' : ''}">${cls === 'sent' ? '✅ ' : p.spectator ? '👀 ' : ''}${esc(p.name)}</span>`).join('') : '<span class="muted small">nikto</span>'}</div>
+        <div class="tv-names">${list.length ? list.map((p) => `<span class="tv-name ${cls}${p.spectator ? ' spect' : ''}">${p.spectator ? '👀 ' : ''}${esc(p.name)}</span>`).join('') : '<span class="muted small">nikto</span>'}</div>
       </div>`).join('')}</div>`;
   }
 

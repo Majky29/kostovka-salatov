@@ -351,26 +351,25 @@ body.tv-mode .tv-controls .secondary { font-size: clamp(1rem, 1.6vw, 1.3rem); pa
 .admin-btn[hidden] { display: none; }
 .top-right .admin-btn + .admin-btn { margin-left: 6px; }
 
-/* Stavy hráča – rovnaké farby na úvodnej stránke aj na televízore:
-   voľný = zelený (účastník) / hnedý (divák), práve hodnotí = modrý, odoslané = sivý s ✅ */
+/* Stavy hráča ako semafor – rovnako na úvodnej stránke aj na televízore:
+   zelený = môže sa pripojiť, oranžový = práve hodnotí, červený = odoslal */
+.names button, .names button.spect { background: #2e8b4e; color: #fff; }
 .names button .st-chip { display: block; width: fit-content; margin: 6px auto 0; padding: 3px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; }
-.names button.taken.busy { background: #e6effb; color: #1f4f8a; box-shadow: inset 0 0 0 2px #8db4e6; }
-.names button.taken.sent { background: #eceae6; color: #8a847c; box-shadow: inset 0 0 0 2px #d6d1c9; }
-.st-chip.busy { background: #2f6fb3; color: #fff; }
-.st-chip.sent { background: #b9b3aa; color: #fff; }
+.names button.taken.busy, .names button.spect.taken.busy { background: #f08c1a; color: #fff; box-shadow: none; }
+.names button.taken.sent, .names button.spect.taken.sent { background: #c0392b; color: #fff; box-shadow: none; }
+.st-chip.busy, .st-chip.sent { background: rgba(255,255,255,.25); color: #fff; }
 /* Prehľad na televízore */
 .tv-board { display: grid; gap: 14px; margin: 18px 0 10px; text-align: left; }
-.tv-group-title { font-weight: 800; font-size: 1.1rem; margin-bottom: 6px; color: var(--green); }
-.tv-group.g-busy .tv-group-title { color: #2f6fb3; }
-.tv-group.g-sent .tv-group-title { color: #8a847c; }
+.tv-group-title { font-weight: 800; font-size: 1.1rem; margin-bottom: 6px; color: #2e8b4e; }
+.tv-group.g-busy .tv-group-title { color: #d97706; }
+.tv-group.g-sent .tv-group-title { color: #c0392b; }
 .tv-group-title span { display: inline-block; min-width: 28px; text-align: center; padding: 1px 8px; border-radius: 999px; background: rgba(0,0,0,.07); font-size: .95rem; }
 .tv-names { display: flex; flex-wrap: wrap; gap: 8px; }
-.tv-name { padding: 6px 14px; border-radius: 999px; font-size: 1.1rem; font-weight: 600; }
-.tv-name.idle { background: var(--green); color: #fff; }
-.tv-name.idle.spect { background: linear-gradient(135deg, #a8741f, #8a5a14); }
-.tv-name.busy { background: #2f6fb3; color: #fff; animation: tvPulse 1.6s ease-in-out infinite; }
-.tv-name.sent { background: #d9d4cc; color: #6f6960; }
-@keyframes tvPulse { 50% { box-shadow: 0 0 0 6px rgba(47,111,179,.3); } }
+.tv-name { padding: 6px 14px; border-radius: 999px; font-size: 1.1rem; font-weight: 600; color: #fff; }
+.tv-name.idle { background: #2e8b4e; }
+.tv-name.busy { background: #f08c1a; animation: tvPulse 1.6s ease-in-out infinite; }
+.tv-name.sent { background: #c0392b; }
+@keyframes tvPulse { 50% { box-shadow: 0 0 0 6px rgba(240,140,26,.35); } }
 @media (prefers-reduced-motion: reduce) { .tv-name.busy { animation: none; } }
 
 .names button.taken.busy, .names button.taken.sent { opacity: 1; cursor: default; }
