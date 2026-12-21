@@ -377,3 +377,46 @@ body.tv-mode .tv-controls .secondary { font-size: clamp(1rem, 1.6vw, 1.3rem); pa
 @media (prefers-reduced-motion: reduce) { .tv-name.busy::after { animation: none; } }
 
 .names button.taken.busy, .names button.taken.sent { opacity: 1; cursor: default; }
+
+/* Televízor s malým rozlíšením (prehliadač TV často hlási napr. 960×540): všetko sa škáluje podľa výšky obrazovky. */
+body.tv-mode main.tv { padding-top: clamp(28px, 6vh, 44px); }
+body.tv-mode .tv-wait { flex-wrap: nowrap; gap: clamp(20px, 4vw, 48px); min-height: 0; padding: 2vh 0; }
+body.tv-mode .tv-qr img { width: min(380px, 52vh, 38vw); }
+body.tv-mode .tv-qr .muted { font-size: clamp(.8rem, 2vh, 1rem); }
+body.tv-mode .tv-info { max-width: min(600px, 55vw); }
+body.tv-mode .tv-info .tv-logo { width: clamp(60px, 13vh, 140px); height: clamp(60px, 13vh, 140px); }
+body.tv-mode .tv-title { font-size: clamp(1.3rem, 5.4vh, 3rem); margin-bottom: 1vh; }
+body.tv-mode .tv-status { font-size: clamp(1rem, 3.4vh, 2rem); margin-bottom: 1.2vh; }
+body.tv-mode .tv-count { font-size: clamp(.95rem, 3vh, 1.8rem); margin-bottom: 1vh; }
+body.tv-mode .tv-progress { height: clamp(8px, 1.6vh, 18px); margin-bottom: 1.4vh; }
+body.tv-mode .tv-board { gap: 1.2vh; margin: 1.4vh 0 1vh; }
+body.tv-mode .tv-group-title { font-size: clamp(.85rem, 2.1vh, 1.1rem); margin-bottom: .6vh; }
+body.tv-mode .tv-names { gap: .8vh; }
+body.tv-mode .tv-name { font-size: clamp(.8rem, 2.1vh, 1.1rem); padding: .6vh 1.2vh; }
+body.tv-mode .tv-info > .muted, body.tv-mode .tv-info .hist-link { font-size: clamp(.75rem, 1.8vh, 1rem); margin: .8vh 0; }
+body.tv-mode .tv-center { min-height: 60vh; gap: 2vh; }
+body.tv-mode .tv-btn { font-size: clamp(1rem, 3.6vh, 1.8rem); padding: clamp(8px, 1.8vh, 18px) clamp(16px, 3vh, 34px); }
+body.tv-mode .tv-controls { padding: 1vh 0 1.6vh; gap: 1.2vh; }
+body.tv-mode .tv-controls .secondary { font-size: clamp(.85rem, 2.4vh, 1.3rem); padding: clamp(6px, 1.3vh, 14px) clamp(12px, 2vh, 22px); }
+body.tv-mode .present .res { font-size: clamp(.95rem, 2.8vh, 1.5rem); padding: clamp(6px, 1.8vh, 20px) 2vh; gap: 2vh; }
+body.tv-mode .present .res .place { font-size: clamp(1.2rem, 4.4vh, 2.4rem); width: clamp(40px, 8vh, 80px); }
+body.tv-mode .present .res .avg { font-size: clamp(1.1rem, 4vh, 2.2rem); }
+body.tv-mode .present .res .num { width: clamp(34px, 6.6vh, 72px); height: clamp(34px, 6.6vh, 72px); font-size: clamp(1rem, 3.6vh, 2rem); }
+body.tv-mode .results.present { gap: 1vh; }
+body.tv-mode .winner { font-size: clamp(1.1rem, 5vh, 2.8rem); padding: 1.8vh; margin-bottom: 1.6vh; }
+body.tv-mode .podium { margin: 1vh auto 2.4vh; }
+body.tv-mode .pod-medal { font-size: clamp(1.6rem, 6.5vh, 4.2rem); }
+body.tv-mode .pod-name { font-size: clamp(1rem, 3.6vh, 2.2rem); }
+body.tv-mode .p1 .pod-block { height: min(260px, 26vh); }
+body.tv-mode .p2 .pod-block { height: min(190px, 19vh); }
+body.tv-mode .p3 .pod-block { height: min(140px, 14vh); }
+@media (max-height: 820px) {
+  body.tv-mode .tv-info .tv-logo { display: none; }
+  body.tv-mode .tv-group-title span { font-size: .85em; padding: 0 6px; min-width: 0; }
+  body.tv-mode .tv-info .row { margin-top: .8vh !important; }
+  body.tv-mode .tv-info #tvFs { font-size: clamp(.8rem, 2.2vh, 1rem); padding: .8vh 1.6vh; }
+}
+body.tv-mode .pod-block { padding: 1.2vh 10px; }
+body.tv-mode .pod-pts { font-size: clamp(1.1rem, 4.4vh, 2.4rem); }
+body.tv-mode .pod-place { font-size: clamp(1.6rem, 6.5vh, 4rem); line-height: 1; }
+body.tv-mode .pod-salad { font-size: clamp(.8rem, 2.2vh, 1.1rem); }
