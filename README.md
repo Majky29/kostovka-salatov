@@ -24,9 +24,9 @@ odhaľuje poradie od posledného miesta až po víťaza.
 
 ## Hádanie autorov (zapína sa v admine)
 - Pri každom šaláte je pod známkou výber „Kto ho priniesol?“. Tipy sa odosielajú spolu so známkami a nedajú sa zmeniť.
-- Tipuje sa každý šalát vrátane vlastného (aby sa nič neprezradilo) a tip na vlastný šalát sa tiež počíta.
+- Tipuje sa každý šalát vrátane vlastného (aby sa nič neprezradilo), tip na vlastný šalát sa však do skóre nepočíta. Kto nespozná svoj šalát, skončí na **Tabuli hanby**.
 - Každé meno môže byť vybrané len raz. Použité meno je v ostatných ponukách zakázané a server to tiež kontroluje.
-- V štatistikách je rebríček **Najlepší detektív** (podľa podielu správnych tipov, rovnaký výsledok = rovnaké miesto) a tabuľka **Kto koho tipoval** (✅ / ❌).
+- V štatistikách je rebríček **Najlepší detektív** (podľa podielu správnych tipov, rovnaký výsledok = rovnaké miesto) tabuľka **Kto koho tipoval** (✅ / ❌) a dlaždice **Najviac / najmenej uhádnutý šalát** a **Tabuľa hanby**.
 
 ## Oslava víťaza (nastavenia v admine, bez nového nasadenia)
 - Konfety, ohňostroj so zvukom výbuchov, potlesk a hudba, každé sa dá vypnúť.
