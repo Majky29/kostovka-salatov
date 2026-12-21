@@ -13,14 +13,30 @@ odhaľuje poradie od posledného miesta až po víťaza.
 - Organizátor môže súťaž **reštartovať**: známky aj prihlásenia sa zmažú, hráči ostanú a všetci hodnotia odznova.
 - Známky sú tajné až do uzavretia súťaže.
 - Poradie podľa **súčtu bodov**; pri zhode rozhoduje viac desiatok, potom deviatok atď.
-- Výsledky sa odhaľujú na **televízore** od posledného miesta po víťaza (Šalát č. X – Meno, body, najvyššia a najnižšia známka).
+- Výsledky sa odhaľujú na **televízore** od posledného miesta po víťaza (Šalát č. X – Meno, body, najvyššia a najnižšia známka). Stupne víťazov majú medaily 🥇🥈🥉.
+- Dva spôsoby vyhodnotenia (nastavuje sa v admine): **po jednom** až po víťaza, alebo **stupeň víťazov**, kde sa po jednom odhaľuje po 4. miesto a potom celá top 3 naraz.
 - Po odhalení víťaza je k dispozícii **celkový prehľad bodovania** (tabuľka: kto dal ktorému šalátu koľko) na televízore, telefónoch aj v admine.
+- Po odhalení víťaza sú (ak sú zapnuté) aj **štatistiky**: najprísnejší a najštedrejší hodnotiteľ, najspornejší a najjednotnejší šalát, najväčší sebakritik a sebavedomec.
 - Meno sa po výbere zamkne na danom telefóne. Organizátor môže človeka **vyhodiť** (odhlási telefón, uvoľní meno) a **zmazať jeho známky** (môže hodnotiť znova) alebo ho **odstrániť z hry** (aj s jeho šalátom).
+
+## Hádanie autorov (zapína sa v admine)
+- Pri každom šaláte je pod známkou výber „Kto ho priniesol?“. Tipy sa odosielajú spolu so známkami a nedajú sa zmeniť.
+- Tipuje sa každý šalát vrátane vlastného (aby sa nič neprezradilo) a tip na vlastný šalát sa tiež počíta.
+- Každé meno môže byť vybrané len raz. Použité meno je v ostatných ponukách zakázané a server to tiež kontroluje.
+- V štatistikách je rebríček **Najlepší detektív** (podľa podielu správnych tipov, rovnaký výsledok = rovnaké miesto) a tabuľka **Kto koho tipoval** (✅ / ❌).
+
+## Oslava víťaza (nastavenia v admine, bez nového nasadenia)
+- Konfety, ohňostroj so zvukom výbuchov, potlesk a hudba, každé sa dá vypnúť.
+- Vlastná skladba (MP3, najviac 4,5 MB) s nastaviteľným začiatkom a dĺžkou, a voliteľne vlastný potlesk. Bez neho hrá zabudovaný.
+- Skladba a potlesk sa na televízore načítajú vopred a spustia sa naraz. Konfety a ohňostroj trvajú tak dlho ako nastavená skladba.
+- Celú oslavu hrá televízor, telefóny ukážu len konfety. Tlačidlo „▶️ Vyskúšať“ v admine ju prehrá hneď.
+- Prehliadač pustí zvuk až po prvom kliknutí alebo stlačení klávesu na stránke, preto treba na televízore pred vyhodnotením raz kliknúť.
 
 ## História výsledkov
 - Stránka `/#historia` (odkaz na úvodnej stránke): ročníky od najnovšieho, top 3 s medailami a rozbaľovacie celé poradie.
 - Organizátor ju upravuje v admine (riadok = miesto, `Meno; body`, body nepovinné). Po uzavretí súťaže ide tohtoročné poradie uložiť jedným tlačidlom.
-- Reset ani reštart súťaže históriu nemažú.
+- Ku každému ročníku (aj minulým) sa dajú v admine nahrať **fotky**. Prehliadač ich pred nahratím zmenší a v histórii sa dajú prezerať na celú obrazovku (šípky, potiahnutie prstom).
+- Reset ani reštart súťaže históriu, fotky, nastavenia ani nahraté zvuky nemažú.
 
 ## Adresy
 - `/` – hráči, diváci a televízor (voľba „Toto je televízor“)
@@ -42,6 +58,10 @@ a nič ďalšie netreba nastavovať.
 npm install
 npx netlify-cli deploy --prod
 ```
+
+## Netlify kredity
+Každé nasadenie (každý push do `main`) míňa kredity. Zmeny preto spájaj do jedného pushu a najprv ich vyskúšaj lokálne.
+Ak zmena nemá spustiť nasadenie (napr. len README), pridaj do správy commitu `[skip netlify]`.
 
 ## Lokálne skúšanie
 ```
