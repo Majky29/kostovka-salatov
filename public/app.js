@@ -511,6 +511,11 @@
     const total = s.revealTotal;
     const step = s.revealStep;
     maybeCelebrate('tv', s, false);
+    // Skladbu a potlesk načítať vopred, aby pri víťazovi zazneli hneď a naraz.
+    if (window.Celebration && s.revealStep < s.revealTotal) {
+      const st = s.settings || {};
+      Celebration.preload([st.music && s.music && '/api/music?v=' + s.music.v, st.applause && s.applauseFile && '/api/applause?v=' + s.applauseFile.v].filter(Boolean));
+    }
     if (step === 0) {
       app.innerHTML = `
         <div class="tv-center">

@@ -6,7 +6,6 @@
   const COLORS = ['#ff4d4d', '#ffd54a', '#45d16b', '#4fa8ff', '#ff7ad9', '#ff9f43', '#ffffff', '#d9a441'];
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let ctx = null; // AudioContext
-  let musicEl = null;
   let running = null;
 
   function audio() {
@@ -87,36 +86,59 @@
     }
   }
 
-  function playMusic(url, start, length) {
-    stopMusic();
-    musicEl = new Audio(url);
-    musicEl.preload = 'auto';
-    const begin = () => {
-      try { musicEl.currentTime = start || 0; } catch { /* ešte nenačítané */ }
-      musicEl.volume = 1;
-      musicEl.play().catch(() => {});
-    };
-    if (musicEl.readyState >= 1) begin();
-    else musicEl.addEventListener('loadedmetadata', begin, { once: true });
-    const el = musicEl;
-    const fadeAt = Math.max(0, (length || 30) - 3) * 1000;
-    setTimeout(() => {
-      const step = setInterval(() => {
-        if (el.volume <= 0.06) { clearInterval(step); el.pause(); return; }
-        el.volume = Math.max(0, el.volume - 0.05);
-      }, 150);
-    }, fadeAt);
+  // Nahraté zvuky sa prehrávajú cez WebAudio, aby skladba a potlesk začali presne naraz.
+  const buffers = new Map(); // url -> Promise<AudioBuffer|null>
+  let voices = []; // bežiace zdroje {src, gain}
+  function load(url) {
+    if (!url) return Promise.resolve(null);
+    if (!buffers.has(url)) {
+      const ac = audio();
+      buffers.set(url, !ac ? Promise.resolve(null) : fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+        .then((data) => new Promise((res, rej) => ac.decodeAudioData(data, res, rej)))
+        .catch(() => { buffers.delete(url); return null; }));
+    }
+    return buffers.get(url);
   }
-  // Vlastný nahratý potlesk sa prehrá celý.
-  let applauseEl = null;
-  function playApplause(url) {
-    if (applauseEl) applauseEl.pause();
-    applauseEl = new Audio(url);
-    applauseEl.play().catch(() => {});
+  // Načíta súbory vopred (televízor to volá po uzavretí súťaže), aby oslava začala bez čakania.
+  function preload(urls) { (urls || []).forEach((u) => load(u)); }
+  function startBuffer(buf, at, offset, length, fade) {
+    const ac = audio();
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const g = ac.createGain();
+    src.connect(g).connect(ac.destination);
+    const off = Math.min(Math.max(0, offset || 0), Math.max(0, buf.duration - 0.1));
+    const len = Math.min(length || buf.duration, buf.duration - off);
+    g.gain.setValueAtTime(1, at);
+    if (fade && len > fade + 0.5) {
+      g.gain.setValueAtTime(1, at + len - fade);
+      g.gain.linearRampToValueAtTime(0.0001, at + len);
+    }
+    src.start(at, off, len);
+    const v = { src, gain: g };
+    voices.push(v);
+    src.onended = () => { voices = voices.filter((x) => x !== v); };
+  }
+  let playToken = 0;
+  async function playSounds(o) {
+    const token = ++playToken;
+    const [music, clap] = await Promise.all([
+      o.music && o.musicUrl ? load(o.musicUrl) : null,
+      o.applause && o.applauseUrl ? load(o.applauseUrl) : null,
+    ]);
+    if (token !== playToken) return; // medzitým zastavené
+    const ac = audio();
+    if (!ac) return;
+    const at = ac.currentTime + 0.08;
+    if (music) startBuffer(music, at, o.musicStart, o.musicLength, 3);
+    if (clap) startBuffer(clap, at, 0, music ? Math.min(clap.duration, o.musicLength || clap.duration) : 0, music ? 2 : 0);
+    else if (o.applause) applause(Math.min(o.musicLength && music ? o.musicLength : 8, 8)); // zabudovaný potlesk
   }
   function stopMusic() {
-    if (musicEl) { musicEl.pause(); musicEl = null; }
-    if (applauseEl) { applauseEl.pause(); applauseEl = null; }
+    playToken++;
+    for (const v of voices) { try { v.src.stop(); } catch { /* už skončil */ } }
+    voices = [];
   }
 
   // ---------- vizuálne efekty na plátne ----------
@@ -135,11 +157,10 @@
   function run(opts) {
     const o = Object.assign({ confetti: true, fireworks: true, applause: true, music: false, duration: 9 }, opts || {});
     stop();
-    if (o.applause && !o.quiet) {
-      if (o.applauseUrl) playApplause(o.applauseUrl);
-      else applause(Math.min(o.duration, 8));
-    }
-    if (o.music && o.musicUrl && !o.quiet) playMusic(o.musicUrl, o.musicStart, o.musicLength);
+    stopMusic();
+    // Efekty trvajú rovnako dlho ako nastavená skladba.
+    if (!o.quiet && o.music && o.musicUrl && o.musicLength) o.duration = Math.max(o.duration, o.musicLength);
+    if (!o.quiet && ((o.music && o.musicUrl) || o.applause)) playSounds(o);
     if (reduceMotion || (!o.confetti && !o.fireworks)) return;
 
     const c = canvas();
@@ -218,5 +239,5 @@
   window.addEventListener('pointerdown', unlock, { once: true });
   window.addEventListener('keydown', unlock, { once: true });
 
-  window.Celebration = { run, stop, stopMusic };
+  window.Celebration = { run, stop, stopMusic, preload };
 })();
