@@ -235,14 +235,15 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   assert.equal((await guess('Ada', { 2: bob.id, 3: cyr.id })).status, 409, 'hádanie vypnuté');
   await call('POST', '/admin/settings', { settings: { guessing: true } }, A);
   assert.equal((await guess('Ada', { 2: bob.id })).status, 400, 'chýba tip pre č. 3');
-  r = await guess('Ada', { 1: bob.id, 2: bob.id, 3: cyr.id });
+  assert.equal((await guess('Ada', { 2: bob.id, 3: cyr.id })).status, 400, 'háda sa aj vlastný šalát');
+  r = await guess('Ada', { 1: ada.id, 2: bob.id, 3: cyr.id });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.data.myGuesses, { 2: bob.id, 3: cyr.id }, 'vlastný šalát sa nehádá');
+  assert.deepEqual(r.data.myGuesses, { 1: ada.id, 2: bob.id, 3: cyr.id });
   assert.equal((await guess('Ada', { 2: bob.id, 3: cyr.id })).status, 409, 'tipy len raz');
   assert.equal((await guess('Dana', { 1: bob.id, 2: ada.id, 3: cyr.id })).status, 200);
-  assert.equal((await guess('Bob', { 1: cyr.id, 3: ada.id })).status, 200);
+  assert.equal((await guess('Bob', { 1: cyr.id, 2: cyr.id, 3: ada.id })).status, 200);
   r = await call('GET', '/state', null, { 'x-token': t.Ada });
-  assert.deepEqual(r.data.myGuesses, { 2: bob.id, 3: cyr.id });
+  assert.deepEqual(r.data.myGuesses, { 1: ada.id, 2: bob.id, 3: cyr.id });
   assert.equal(r.data.stats, null, 'štatistiky až po vyhodnotení');
   r = await call('GET', '/admin/state', null, A);
   assert.equal(r.data.progress.find((p) => p.name === 'Ada').guessed, true);
@@ -262,7 +263,8 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   assert.equal(st.unanimous.saladNum, 2);     // 9,8,9
   assert.equal(st.selfCritic.name, 'Ada');    // dal si 3
   assert.equal(st.selfFan.name, 'Bob');       // 10 vs 8.67
-  assert.deepEqual(st.detectives.map((d) => [d.name, d.correct, d.total]), [['Ada', 2, 2], ['Dana', 1, 3], ['Bob', 0, 2]]);
+  assert.deepEqual(st.detectives.map((d) => [d.name, d.correct, d.total]), [['Ada', 2, 2], ['Dana', 1, 3], ['Bob', 0, 2]], 'vlastný šalát sa do skóre nepočíta');
+  assert.equal(st.detectives.find((d) => d.name === 'Ada').tips[1].name, 'Ada');
   await call('POST', '/admin/settings', { settings: { guessing: false, stats: false } }, A);
   assert.equal((await call('GET', '/state')).data.stats, null, 'štatistiky vypnuté');
   await call('POST', '/admin/settings', { settings: { stats: true } }, A);

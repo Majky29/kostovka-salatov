@@ -138,10 +138,11 @@
       const tipTable = cols.length && board.length ? `<h3 style="margin-top:16px">Kto koho tipoval</h3><div class="mx-wrap"><table class="mx gx">
         <thead><tr><th class="mx-name">Tipujúci / Šalát</th>${cols.map((c) => `<th class="c"><div class="mx-num">${c.saladNum}</div><div class="mx-author">${esc(c.author)}</div></th>`).join('')}<th class="c">Správne</th></tr></thead>
         <tbody>${board.map((d) => `<tr><th class="mx-name">${d.kind === 'spectator' ? '👀 ' : ''}${esc(d.name)}</th>${cols.map((c) => {
-          if (c.saladNum === d.saladNum) return '<td class="c mx-own" title="Vlastný šalát">–</td>';
           const t = d.tips && d.tips[c.saladNum];
+          if (c.saladNum === d.saladNum) return `<td class="c mx-own" title="Vlastný šalát – nepočíta sa">${t ? esc(t.name) : '–'}</td>`;
           return t ? `<td class="c ${t.ok ? 'gx-ok' : 'gx-bad'}">${t.ok ? '✅' : '❌'} ${esc(t.name)}</td>` : '<td class="c"></td>';
-        }).join('')}<td class="c"><strong>${d.correct}/${d.total}</strong></td></tr>`).join('')}</tbody></table></div>` : '';
+        }).join('')}<td class="c"><strong>${d.correct}/${d.total}</strong></td></tr>`).join('')}</tbody></table></div>
+        <p class="mx-legend"><span class="mx-own-key">Meno</span> tip na vlastný šalát, do skóre sa nepočíta</p>` : '';
       det = `<div class="st-det"><h3>🕵️ Najlepší detektív (kto najpresnejšie uhádol autorov)</h3>${board.length ? `<ol class="hist-list">${board.map((d, i) => {
         const score = (x) => (x.total ? x.correct / x.total : 0);
         const place = board.findIndex((x) => score(x) === score(d)); // rovnaký výsledok = rovnaké miesto
@@ -316,8 +317,9 @@
   let gConfirm = false;
   function guessHtml() {
     const s = pState;
-    const authors = s.players.filter((p) => !p.spectator && p.id !== s.me.id);
-    const salads = s.salads.filter((n) => n !== s.me.saladNum);
+    // Háda každý šalát vrátane svojho a v zozname je aj on sám, aby sa nič neprezradilo.
+    const authors = s.players.filter((p) => !p.spectator);
+    const salads = s.salads;
     if (s.myGuesses) {
       const nameOf = Object.fromEntries(s.players.map((p) => [p.id, p.name]));
       return `<div class="card"><h2>🕵️ Tvoje tipy autorov</h2>
@@ -330,7 +332,7 @@
     const done = salads.filter((n) => gDraft[n]).length;
     return `<div class="card guess">
       <h2>🕵️ Hádaj, kto priniesol ktorý šalát</h2>
-      <p class="muted small">Bonusová hra, do bodov sa nepočíta. Tipy sa dajú odoslať len raz. ✓ označuje meno, ktoré si už použil.</p>
+      <p class="muted small">Bonusová hra, do bodov sa nepočíta. Tipuj všetky šaláty, aj ten svoj (aby si sa neprezradil). Tipy sa dajú odoslať len raz. ✓ označuje meno, ktoré si už použil.</p>
       ${salads.map((n) => `<div class="guess-row"><div class="num">${n}</div><select data-guess="${n}" class="grow">${opts(n)}</select></div>`).join('')}
       <button id="guessBtn" class="big ${gConfirm ? 'danger' : ''}" style="margin-top:12px" ${done === salads.length ? '' : 'disabled'}>${gConfirm ? '⚠️ Naozaj odoslať tipy? Ťukni znova' : '🕵️ Odoslať tipy'}</button>
       ${done < salads.length ? `<p class="muted small center" style="margin:8px 0 0">Chýba ešte ${salads.length - done}.</p>` : ''}
@@ -379,14 +381,43 @@
   // =====================================================================
   const ptsText = (p) => (p == null ? '' : `<span class="hist-pts">${p} ${bodov(p)}</span>`);
 
+  const photoSrc = (p, thumb) => `/api/photo/${p.id}${thumb && p.thumb ? '/thumb' : ''}`;
+  const galleryGrid = (photos) => photos.length ? `<div class="gal-grid">${photos.map((p) => `<button class="gal-th" data-photo="${p.id}"><img src="${photoSrc(p, true)}" alt="Fotka z koštovky" loading="lazy"></button>`).join('')}</div>` : '';
+
+  // Prezeranie fotiek na celú obrazovku (šípky, potiahnutie prstom, Esc).
+  function openLightbox(photos, idx) {
+    const box = document.createElement('div');
+    box.className = 'lightbox';
+    box.innerHTML = `<img alt="Fotka z koštovky"><button class="lb-x" aria-label="Zavrieť">✕</button>
+      ${photos.length > 1 ? '<button class="lb-prev" aria-label="Predchádzajúca">‹</button><button class="lb-next" aria-label="Ďalšia">›</button>' : ''}<div class="lb-count"></div>`;
+    document.body.appendChild(box);
+    const img = box.querySelector('img');
+    const show = () => { img.src = photoSrc(photos[idx]); box.querySelector('.lb-count').textContent = photos.length > 1 ? `${idx + 1} / ${photos.length}` : ''; };
+    const go = (d) => { idx = (idx + d + photos.length) % photos.length; show(); };
+    const close = () => { box.remove(); document.removeEventListener('keydown', key); };
+    const key = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); };
+    document.addEventListener('keydown', key);
+    box.onclick = (e) => {
+      if (e.target.classList.contains('lb-prev')) go(-1);
+      else if (e.target.classList.contains('lb-next')) go(1);
+      else if (e.target !== img) close();
+    };
+    let x0 = null;
+    box.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    box.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); });
+    show();
+  }
+
   function historyYearHtml(h) {
     const row = (e, i) => `<li><span class="hist-place">${i < 3 ? MEDALS[i] : i + 1 + '.'}</span><span class="grow">${esc(e.name)}</span>${ptsText(e.points)}</li>`;
     const top = h.entries.slice(0, 3).map(row).join('');
     const rest = h.entries.slice(3).map((e, i) => row(e, i + 3)).join('');
-    return `<div class="card hist-year">
+    const photos = h.photos || [];
+    return `<div class="card hist-year" data-year="${h.year}">
       <div class="hist-head"><span class="hist-yr">${h.year}</span></div>
-      ${h.entries.length ? `<ol class="hist-list">${top}</ol>` : '<p class="muted small">Poradie nie je zadané.</p>'}
+      ${h.entries.length ? `<ol class="hist-list">${top}</ol>` : photos.length ? '' : '<p class="muted small">Poradie nie je zadané.</p>'}
       ${rest ? `<details><summary>Zobraziť celé poradie (${h.entries.length})</summary><ol class="hist-list">${rest}</ol></details>` : ''}
+      ${photos.length ? `<div class="hist-photos"><div class="small muted">📷 Fotky (${photos.length})</div>${galleryGrid(photos)}</div>` : ''}
     </div>`;
   }
 
@@ -394,12 +425,24 @@
     who.innerHTML = '';
     app.innerHTML = '<p class="muted center">Načítavam…</p>';
     let history = [];
-    try { history = (await api('GET', '/history')).history; } catch (e) { toast(e.message, true); }
+    let photos = [];
+    try {
+      const [h, g] = await Promise.all([api('GET', '/history'), api('GET', '/gallery').catch(() => ({ photos: [] }))]);
+      history = h.history;
+      photos = g.photos || [];
+    } catch (e) { toast(e.message, true); }
+    // Ročníky z histórie aj z galérie (aj rok len s fotkami).
+    const years = [...new Set([...history.map((h) => h.year), ...photos.map((p) => p.year)])].sort((a, b) => b - a);
+    const list = years.map((y) => ({ ...(history.find((h) => h.year === y) || { year: y, entries: [] }), photos: photos.filter((p) => p.year === y) }));
     app.innerHTML = `
       <a class="hist-back" href="#">← Späť</a>
       <h2 class="hist-title">🏆 História výsledkov</h2>
-      ${history.length ? history.map(historyYearHtml).join('') : '<div class="card"><p class="muted">Zatiaľ tu nie sú žiadne ročníky.</p></div>'}`;
+      ${list.length ? list.map(historyYearHtml).join('') : '<div class="card"><p class="muted">Zatiaľ tu nie sú žiadne ročníky.</p></div>'}`;
     app.querySelector('.hist-back').onclick = (e) => { e.preventDefault(); history_back(); };
+    app.querySelectorAll('[data-photo]').forEach((b) => (b.onclick = () => {
+      const yp = list.find((h) => h.year === Number(b.closest('[data-year]').dataset.year)).photos;
+      openLightbox(yp, yp.findIndex((p) => p.id === b.dataset.photo));
+    }));
   }
   const history_back = () => { location.hash = ''; };
 
@@ -714,9 +757,93 @@
     };
   }
 
+  // ---------- galéria v admine ----------
+  let galData = null;
+  let galArmed = null;
+  let galBusy = false;
+  async function loadGalleryAdmin() {
+    try { galData = (await api('GET', '/gallery')).photos; } catch { galData = galData || []; }
+    renderGallery();
+  }
+  // Zmenší fotku v prehliadači na JPEG (aby sa šetrilo miesto aj dáta).
+  function shrink(file, maxSide, quality) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k);
+        c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b ? resolve({ blob: b, w: c.width, h: c.height }) : reject(new Error('Fotku sa nepodarilo spracovať.'))), 'image/jpeg', quality);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`Súbor ${file.name} sa nedá otvoriť ako obrázok.`)); };
+      img.src = url;
+    });
+  }
+  async function uploadPhoto(file, year) {
+    const pin = localStorage.getItem(PIN_KEY) || '';
+    const full = await shrink(file, 1600, 0.82);
+    const thumb = await shrink(file, 480, 0.72);
+    let res = await fetch('/api/admin/photo', { method: 'POST', body: full.blob, headers: { 'content-type': 'image/jpeg', 'x-year': String(year), 'x-w': String(full.w), 'x-h': String(full.h), 'x-admin-pin': pin } });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Nahrávanie zlyhalo.');
+    res = await fetch(`/api/admin/photo/${d.id}/thumb`, { method: 'POST', body: thumb.blob, headers: { 'content-type': 'image/jpeg', 'x-admin-pin': pin } });
+    if (!res.ok) throw new Error('Náhľad sa nepodarilo nahrať.');
+  }
+  function renderGallery() {
+    const el = document.getElementById('a-gallery');
+    if (!el || galData === null) return;
+    const prevYear = el.querySelector('#gYear')?.value;
+    const year = prevYear || new Date().getFullYear();
+    const years = [...new Set(galData.map((p) => p.year))].sort((a, b) => b - a);
+    el.innerHTML = `
+      <h2>📷 Galéria</h2>
+      <p class="muted small">Fotky sa ukážu v histórii pri danom ročníku, dajú sa pridať aj k minulým rokom. Pred nahratím sa automaticky zmenšia. Stačí pár fotiek na ročník.</p>
+      <div class="row">
+        <label class="small muted">Rok</label><input type="number" id="gYear" value="${esc(year)}" min="1990" max="2100" style="width:100px">
+        <input type="file" id="gFiles" accept="image/*" multiple class="grow">
+        <button id="gUp" ${galBusy ? 'disabled' : ''}>${galBusy ? 'Nahrávam…' : 'Nahrať'}</button>
+      </div>
+      ${years.length ? years.map((y) => `<div class="gal-year"><strong>${y}</strong> <span class="muted small">(${galData.filter((p) => p.year === y).length})</span>
+        <div class="gal-grid admin">${galData.filter((p) => p.year === y).map((p) => `<div class="gal-th"><img src="${photoSrc(p, true)}" alt="" loading="lazy">
+          <button class="gal-del ${galArmed === p.id ? 'armed' : ''}" data-gdel="${p.id}" title="Odstrániť fotku">${galArmed === p.id ? 'Naozaj?' : '✕'}</button></div>`).join('')}</div></div>`).join('')
+        : '<p class="muted small" style="margin-top:10px">Zatiaľ žiadne fotky.</p>'}`;
+    el.querySelector('#gUp').onclick = async () => {
+      const files = [...el.querySelector('#gFiles').files];
+      const y = Number(el.querySelector('#gYear').value);
+      if (!files.length) return toast('Najprv vyber fotky.', true);
+      if (!Number.isInteger(y) || y < 1990 || y > 2100) return toast('Zadaj platný rok.', true);
+      galBusy = true; renderGallery();
+      let ok = 0;
+      for (const [i, f] of files.entries()) {
+        toast(`Nahrávam fotku ${i + 1} z ${files.length}…`);
+        try { await uploadPhoto(f, y); ok++; } catch (e) { toast(e.message, true); await new Promise((r) => setTimeout(r, 1500)); }
+      }
+      galBusy = false;
+      if (ok) toast(ok === 1 ? 'Fotka nahratá.' : `Nahratých fotiek: ${ok}.`);
+      loadGalleryAdmin();
+    };
+    el.querySelectorAll('[data-gdel]').forEach((b) => (b.onclick = async () => {
+      const id = b.dataset.gdel;
+      if (galArmed !== id) {
+        galArmed = id; renderGallery();
+        setTimeout(() => { if (galArmed === id) { galArmed = null; renderGallery(); } }, 4000);
+        return;
+      }
+      galArmed = null;
+      try { await adminApi('DELETE', '/photo/' + id); toast('Fotka odstránená.'); } catch (e) { toast(e.message, true); }
+      loadGalleryAdmin();
+    }));
+  }
+
   function startAdmin() {
     editorDirty = false;
+    galData = null;
     loadHistoryAdmin();
+    loadGalleryAdmin();
     app.innerHTML = '<p class="muted center">Načítavam…</p>';
     adminLoad();
     poll(adminLoad, 3000);
@@ -744,6 +871,7 @@
             <div class="card" id="a-editor"></div>
             <div class="card" id="a-party"></div>
             <div class="card" id="a-history"></div>
+            <div class="card" id="a-gallery"></div>
             <div class="card" id="a-reset"></div>
           </div>
         </div>`;
@@ -789,6 +917,7 @@
     if (!editorDirty) renderEditor(meta);
     renderHistoryEditor(meta);
     renderParty(meta);
+    if (!document.querySelector('#a-gallery h2')) renderGallery();
 
     document.getElementById('a-reset').innerHTML = `
       <h2>Nová súťaž</h2>
