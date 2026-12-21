@@ -142,12 +142,15 @@
   }
 
   // ---------- vizuálne efekty na plátne ----------
+  // Na televízore kresliť v základnom rozlíšení a s menej iskrami (slabší výkon).
+  const lite = () => document.body.classList.contains('tv-mode');
+  const scale = () => (lite() ? 1 : Math.min(2, window.devicePixelRatio || 1));
   function canvas() {
     const c = document.createElement('canvas');
     c.className = 'celebrate-canvas';
     Object.assign(c.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: 50 });
     document.body.appendChild(c);
-    const fit = () => { c.width = window.innerWidth * devicePixelRatio; c.height = window.innerHeight * devicePixelRatio; };
+    const fit = () => { c.width = window.innerWidth * scale(); c.height = window.innerHeight * scale(); };
     fit();
     window.addEventListener('resize', fit);
     c._cleanup = () => { window.removeEventListener('resize', fit); c.remove(); };
@@ -167,7 +170,7 @@
     const g = c.getContext('2d');
     const W = () => c.width;
     const Hh = () => c.height;
-    const dpr = devicePixelRatio || 1;
+    const dpr = scale();
     const pieces = [];
     const sparks = [];
     const end = performance.now() + o.duration * 1000;
@@ -190,7 +193,7 @@
       const x = W() * (0.15 + Math.random() * 0.7);
       const y = Hh() * (0.12 + Math.random() * 0.35);
       const color = ['#e53935', '#fbc02d', '#43a047', '#1e88e5', '#d81b60', '#fb8c00'][Math.floor(Math.random() * 6)];
-      const n = 70;
+      const n = lite() ? 45 : 70;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + Math.random() * 0.1;
         const sp = (2.5 + Math.random() * 3.5) * dpr;
