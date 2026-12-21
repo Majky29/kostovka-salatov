@@ -7,6 +7,7 @@ odhaľuje poradie od posledného miesta až po víťaza.
 ## Pravidlá zabudované v aplikácii
 - Organizátor zadá hráčov (tých, čo priniesli šalát) a číslo ich šalátu.
 - Divákov (hodnotia, ale šalát nepriniesli) zadáva organizátor v admine. Ich hlas má rovnakú váhu.
+- Hráča alebo diváka možno v admine označiť ako **organizátora** (nepovinné). Je to ten, kto šaláty pripravuje a čísluje, preto vie, čí je ktorý: hodnotí normálne, ale netipuje autorov a v tabuľke tipovania nie je. V admine má pri mene 🎩.
 - Hodnotí sa aj vlastný šalát (pre zábavu), do bodov sa však nepočíta. V celkovom prehľade je farebne zvýraznený.
 - Hráč ohodnotí všetky šaláty a hodnotenie **odošle** (s potvrdením). Odoslané hodnotenie platí a nedá sa zmeniť.
 - Poradie mien na úvodnej stránke je pri každom načítaní náhodné.
@@ -14,6 +15,7 @@ odhaľuje poradie od posledného miesta až po víťaza.
 - Známky sú tajné až do uzavretia súťaže.
 - Poradie podľa **súčtu bodov**; pri zhode rozhoduje viac desiatok, potom deviatok atď.
 - Výsledky sa odhaľujú na **televízore** od posledného miesta po víťaza (Šalát č. X – Meno, body, najvyššia a najnižšia známka). Stupne víťazov majú medaily 🥇🥈🥉.
+- Ovládanie televízora je **hore** a nehýbe sa: najnovšie odhalené miesto je vždy hneď pod tlačidlami, horšie miesta sa posúvajú nadol. Šípky na diaľkovom ovládači presúvajú výber medzi tlačidlami a OK/Enter ho stlačí (ak to prehliadač televízora podporuje, inak funguje kurzor). Je tu aj tlačidlo **Celá obrazovka**.
 - Dva spôsoby vyhodnotenia (nastavuje sa v admine): **po jednom** až po víťaza, alebo **stupeň víťazov**, kde sa po jednom odhaľuje po 4. miesto a potom celá top 3 naraz.
 - Po odhalení víťaza je k dispozícii **celkový prehľad bodovania** (tabuľka: kto dal ktorému šalátu koľko) na televízore, telefónoch aj v admine.
 - Po odhalení víťaza sú (ak sú zapnuté) aj **štatistiky**: najprísnejší a najštedrejší hodnotiteľ, najspornejší a najjednotnejší šalát, najväčší sebakritik a sebavedomec.
@@ -39,9 +41,37 @@ odhaľuje poradie od posledného miesta až po víťaza.
 - Reset ani reštart súťaže históriu, fotky, nastavenia ani nahraté zvuky nemažú.
 
 ## Adresy
-- `/` – hráči, diváci a televízor (voľba „Toto je televízor“)
+- `/` – hráči, diváci a televízor (voľba „Toto je televízor“ alebo tlačidlo „📺 Televízor“ v hornej lište, kým zariadenie nie je prihlásené)
+- `/#tv` – prepne zariadenie rovno na televízor (dá sa uložiť ako záložka)
 - `/#historia` – história výsledkov
 - `/#admin` – organizátor (pri prvom otvorení si nastavíš PIN)
+
+## Screenshoty
+
+| Úvod: výber mena | Hodnotenie a tipovanie autorov | Odoslané |
+|---|---|---|
+| ![Úvod](docs/screenshots/01-uvod-vyber-mena.png) | ![Hodnotenie](docs/screenshots/02-hodnotenie-a-tipovanie.png) | ![Odoslané](docs/screenshots/03-odoslane.png) |
+
+**Televízor – čakanie na hodnotenie (QR kód)**
+![Televízor čaká](docs/screenshots/04-televizor-cakanie.png)
+
+**Televízor – odhaľovanie výsledkov**
+![Odhaľovanie](docs/screenshots/05-televizor-odhalovanie.png)
+
+**Televízor – stupeň víťazov**
+![Stupeň víťazov](docs/screenshots/06-televizor-stupen-vitazov.png)
+
+**Televízor – celkový prehľad bodovania**
+![Celkový prehľad](docs/screenshots/07-televizor-celkovy-prehlad.png)
+
+**Televízor – štatistiky a hádanie autorov**
+![Štatistiky](docs/screenshots/08-televizor-statistiky.png)
+
+**Admin (organizátor)**
+![Admin](docs/screenshots/09-admin.png)
+
+**História výsledkov a galéria**
+<img src="docs/screenshots/10-historia-a-galeria.png" alt="História a galéria" width="390">
 
 ## Zverejnenie na Netlify
 Aplikácia používa Netlify Functions a Netlify Blobs (úložisko), obe sú v bezplatnom pláne
