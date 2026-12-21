@@ -140,10 +140,8 @@
         <thead><tr><th class="mx-name">Tipujúci / Šalát</th>${cols.map((c) => `<th class="c"><div class="mx-num">${c.saladNum}</div><div class="mx-author">${esc(c.author)}</div></th>`).join('')}<th class="c">Správne</th></tr></thead>
         <tbody>${board.map((d) => `<tr><th class="mx-name">${d.kind === 'spectator' ? '👀 ' : ''}${esc(d.name)}</th>${cols.map((c) => {
           const t = d.tips && d.tips[c.saladNum];
-          if (c.saladNum === d.saladNum) return `<td class="c mx-own" title="Vlastný šalát – nepočíta sa">${t ? esc(t.name) : '–'}</td>`;
           return t ? `<td class="c ${t.ok ? 'gx-ok' : 'gx-bad'}">${t.ok ? '✅' : '❌'} ${esc(t.name)}</td>` : '<td class="c"></td>';
-        }).join('')}<td class="c"><strong>${d.correct}/${d.total}</strong></td></tr>`).join('')}</tbody></table></div>
-        <p class="mx-legend"><span class="mx-own-key">Meno</span> tip na vlastný šalát, do skóre sa nepočíta</p>` : '';
+        }).join('')}<td class="c"><strong>${d.correct}/${d.total}</strong></td></tr>`).join('')}</tbody></table></div>` : '';
       det = `<div class="st-det"><h3>🕵️ Najlepší detektív (kto najpresnejšie uhádol autorov)</h3>${board.length ? `<ol class="hist-list">${board.map((d, i) => {
         const score = (x) => (x.total ? x.correct / x.total : 0);
         const place = board.findIndex((x) => score(x) === score(d)); // rovnaký výsledok = rovnaké miesto

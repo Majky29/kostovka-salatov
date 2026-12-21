@@ -277,7 +277,7 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   assert.equal(st.unanimous.saladNum, 2);     // 9,8,9
   assert.equal(st.selfCritic.name, 'Ada');    // dal si 3
   assert.equal(st.selfFan.name, 'Bob');       // 10 vs 8.67
-  assert.deepEqual(st.detectives.map((d) => [d.name, d.correct, d.total]), [['Ada', 2, 2], ['Dana', 1, 3], ['Bob', 0, 2], ['Cyril', 0, 2]], 'vlastný šalát sa do skóre nepočíta');
+  assert.deepEqual(st.detectives.map((d) => [d.name, d.correct, d.total]), [['Ada', 3, 3], ['Bob', 1, 3], ['Cyril', 1, 3], ['Dana', 1, 3]], 'počíta sa aj tip na vlastný šalát');
   assert.equal(st.detectives.find((d) => d.name === 'Ada').tips[1].name, 'Ada');
   await call('POST', '/admin/settings', { settings: { guessing: false, stats: false } }, A);
   assert.equal((await call('GET', '/state')).data.stats, null, 'štatistiky vypnuté');
