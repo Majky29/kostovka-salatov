@@ -78,6 +78,7 @@
   }
 
   // Medaily pre stupne víťazov, ostatné miesta číslom.
+  const MEDALS = ['🥇', '🥈', '🥉'];
   const placeIcon = (place) => (place >= 1 && place <= 3 ? ['🥇', '🥈', '🥉'][place - 1] : place + '.');
 
   // Výsledková tabuľka: rows sú odhalené miesta (od víťaza nadol).
@@ -116,6 +117,38 @@
       <tfoot><tr><th class="mx-name">Spolu bodov</th>${totals}</tr><tr><th class="mx-name">Miesto</th>${places}</tr></tfoot>
     </table></div>
     <p class="mx-legend"><span class="mx-own-key">7</span> hodnotenie vlastného šalátu, do bodov sa nepočíta · <span class="mx-ten-key">10</span> desiatka</p>`;
+  }
+
+  // Zábavné štatistiky po vyhodnotení.
+  const fmt = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
+  function statsHtml(st, matrix) {
+    if (!st) return '';
+    const tile = (icon, title, main, sub) => `<div class="st-tile"><div class="st-icon">${icon}</div><div class="st-title">${title}</div><div class="st-main">${main}</div><div class="st-sub">${sub}</div></div>`;
+    const tiles = [];
+    if (st.strictest) tiles.push(tile('🧊', 'Najprísnejší hodnotiteľ', esc(st.strictest.name), `ostatným dával priemerne ${fmt(st.strictest.avg)}`));
+    if (st.generous && (!st.strictest || st.generous.name !== st.strictest.name)) tiles.push(tile('🎅', 'Najštedrejší hodnotiteľ', esc(st.generous.name), `ostatným dával priemerne ${fmt(st.generous.avg)}`));
+    if (st.controversial) tiles.push(tile('🔥', 'Najspornejší šalát', `Šalát č. ${st.controversial.saladNum} – ${esc(st.controversial.author)}`, `známky od ${st.controversial.min} do ${st.controversial.max}`));
+    if (st.unanimous && (!st.controversial || st.unanimous.saladNum !== st.controversial.saladNum)) tiles.push(tile('🤝', 'Najjednotnejší šalát', `Šalát č. ${st.unanimous.saladNum} – ${esc(st.unanimous.author)}`, st.unanimous.min === st.unanimous.max ? `všetci dali ${st.unanimous.min}` : `známky od ${st.unanimous.min} do ${st.unanimous.max}`));
+    if (st.selfCritic) tiles.push(tile('🙈', 'Najväčší sebakritik', esc(st.selfCritic.name), `svojmu šalátu dal ${st.selfCritic.own}, ostatní priemerne ${fmt(st.selfCritic.othersAvg)}`));
+    if (st.selfFan && st.selfFan.gap > 0 && (!st.selfCritic || st.selfFan.name !== st.selfCritic.name)) tiles.push(tile('😎', 'Najväčší sebavedomec', esc(st.selfFan.name), `svojmu šalátu dal ${st.selfFan.own}, ostatní priemerne ${fmt(st.selfFan.othersAvg)}`));
+    let det = '';
+    if (st.detectives) {
+      const board = st.detectives;
+      const cols = matrix ? matrix.salads : [];
+      const tipTable = cols.length && board.length ? `<h3 style="margin-top:16px">Kto koho tipoval</h3><div class="mx-wrap"><table class="mx gx">
+        <thead><tr><th class="mx-name">Tipujúci / Šalát</th>${cols.map((c) => `<th class="c"><div class="mx-num">${c.saladNum}</div><div class="mx-author">${esc(c.author)}</div></th>`).join('')}<th class="c">Správne</th></tr></thead>
+        <tbody>${board.map((d) => `<tr><th class="mx-name">${d.kind === 'spectator' ? '👀 ' : ''}${esc(d.name)}</th>${cols.map((c) => {
+          if (c.saladNum === d.saladNum) return '<td class="c mx-own" title="Vlastný šalát">–</td>';
+          const t = d.tips && d.tips[c.saladNum];
+          return t ? `<td class="c ${t.ok ? 'gx-ok' : 'gx-bad'}">${t.ok ? '✅' : '❌'} ${esc(t.name)}</td>` : '<td class="c"></td>';
+        }).join('')}<td class="c"><strong>${d.correct}/${d.total}</strong></td></tr>`).join('')}</tbody></table></div>` : '';
+      det = `<div class="st-det"><h3>🕵️ Najlepší detektív (kto najpresnejšie uhádol autorov)</h3>${board.length ? `<ol class="hist-list">${board.map((d, i) => {
+        const score = (x) => (x.total ? x.correct / x.total : 0);
+        const place = board.findIndex((x) => score(x) === score(d)); // rovnaký výsledok = rovnaké miesto
+        return `<li><span class="hist-place">${place < 3 && d.correct > 0 ? MEDALS[place] : place + 1 + '.'}</span><span class="grow">${esc(d.name)}</span><span class="hist-pts">${d.correct} z ${d.total} správne</span></li>`;
+      }).join('')}</ol>` : '<p class="muted small">Nikto nehádal.</p>'}${tipTable}</div>`;
+    }
+    return `<div class="st-grid">${tiles.join('')}</div>${det}`;
   }
 
   // =====================================================================
@@ -269,11 +302,62 @@
         <p>Ďakujeme. Tvoje známky sú uložené a platia.</p>
         <p class="muted small">Výsledky sa ukážu na televízore po uzavretí súťaže.</p>
       </div>
+      ${guessHtml()}
       <div class="card">
         <h2>Tvoje známky</h2>
         <table>${list}</table>
       </div>
       ${historyLink}`;
+    bindGuess();
+  }
+
+  // Hádanie autorov: po odoslaní známok tipne, kto priniesol ktorý šalát.
+  let gDraft = {};
+  let gConfirm = false;
+  function guessHtml() {
+    const s = pState;
+    const authors = s.players.filter((p) => !p.spectator && p.id !== s.me.id);
+    const salads = s.salads.filter((n) => n !== s.me.saladNum);
+    if (s.myGuesses) {
+      const nameOf = Object.fromEntries(s.players.map((p) => [p.id, p.name]));
+      return `<div class="card"><h2>🕵️ Tvoje tipy autorov</h2>
+        <table>${salads.map((n) => `<tr><td>Šalát č. ${n}</td><td style="text-align:right"><strong>${esc(nameOf[s.myGuesses[n]] || '?')}</strong></td></tr>`).join('')}</table>
+        <p class="muted small">Koľko si uhádol, sa dozvieš v štatistikách po vyhodnotení.</p></div>`;
+    }
+    if (!s.settings.guessing || s.status !== 'open' || !salads.length) return '';
+    const chosen = Object.values(gDraft);
+    const opts = (n) => `<option value="">– vyber –</option>${shuffled(authors).map((a) => `<option value="${a.id}" ${gDraft[n] === a.id ? 'selected' : ''}>${esc(a.name)}${gDraft[n] !== a.id && chosen.includes(a.id) ? ' ✓' : ''}</option>`).join('')}`;
+    const done = salads.filter((n) => gDraft[n]).length;
+    return `<div class="card guess">
+      <h2>🕵️ Hádaj, kto priniesol ktorý šalát</h2>
+      <p class="muted small">Bonusová hra, do bodov sa nepočíta. Tipy sa dajú odoslať len raz. ✓ označuje meno, ktoré si už použil.</p>
+      ${salads.map((n) => `<div class="guess-row"><div class="num">${n}</div><select data-guess="${n}" class="grow">${opts(n)}</select></div>`).join('')}
+      <button id="guessBtn" class="big ${gConfirm ? 'danger' : ''}" style="margin-top:12px" ${done === salads.length ? '' : 'disabled'}>${gConfirm ? '⚠️ Naozaj odoslať tipy? Ťukni znova' : '🕵️ Odoslať tipy'}</button>
+      ${done < salads.length ? `<p class="muted small center" style="margin:8px 0 0">Chýba ešte ${salads.length - done}.</p>` : ''}
+    </div>`;
+  }
+  function bindGuess() {
+    app.querySelectorAll('[data-guess]').forEach((sel) => (sel.onchange = () => {
+      if (sel.value) gDraft[sel.dataset.guess] = sel.value; else delete gDraft[sel.dataset.guess];
+      gConfirm = false;
+      const y = window.scrollY;
+      playerRender();
+      window.scrollTo(0, y);
+    }));
+    const b = document.getElementById('guessBtn');
+    if (b) b.onclick = async () => {
+      if (!gConfirm) { gConfirm = true; playerRender(); return; }
+      gConfirm = false;
+      b.disabled = true;
+      try {
+        const r = await api('POST', '/guess', { guesses: gDraft });
+        pState.myGuesses = r.myGuesses;
+        gDraft = {};
+        toast('Tipy odoslané. Uvidíme, aký si detektív!');
+      } catch (e) { toast(e.message, true); }
+      pLastJson = '';
+      playerRender();
+    };
   }
 
   function playerResults() {
@@ -286,13 +370,13 @@
       </div>
       ${resultsHtml(s.reveal, s.revealTotal, { showLeft: s.reveal.length > 0 })}
       ${s.matrix ? `<div class="card" style="margin-top:14px"><h2>📊 Celkový prehľad bodovania</h2>${matrixHtml(s.matrix)}</div>` : ''}
+      ${s.stats ? `<div class="card"><h2>📈 Štatistiky</h2>${statsHtml(s.stats, s.matrix)}</div>` : ''}
       ${historyLink}`;
   }
 
   // =====================================================================
   // HISTÓRIA VÝSLEDKOV
   // =====================================================================
-  const MEDALS = ['🥇', '🥈', '🥉'];
   const ptsText = (p) => (p == null ? '' : `<span class="hist-pts">${p} ${bodov(p)}</span>`);
 
   function historyYearHtml(h) {
@@ -325,7 +409,7 @@
   let tState = null;
   let tLastJson = '';
   let tBusy = false;
-  let tvShowMatrix = false;
+  let tvView = 'list'; // list | matrix | stats
 
   async function tvLoad() {
     try {
@@ -378,14 +462,25 @@
       const done = step >= total;
       const winner = done ? s.reveal.find((r) => r.place === 1) : null;
       const nextPlace = total - step;
-      if (!done) tvShowMatrix = false;
-      if (done && tvShowMatrix && s.matrix) {
+      if (!done) tvView = 'list';
+      const viewBtns = (cur) => `
+        ${cur !== 'list' ? '<button data-view="list" class="tv-btn">🏆 Poradie</button>' : ''}
+        ${cur !== 'matrix' && s.matrix ? '<button data-view="matrix" class="tv-btn" style="background:var(--green)">📊 Celkový prehľad</button>' : ''}
+        ${cur !== 'stats' && s.stats ? '<button data-view="stats" class="tv-btn" style="background:var(--green-2)">📈 Štatistiky</button>' : ''}`;
+      const bindViews = () => app.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { tvView = b.dataset.view; tvRender(); }));
+      if (done && tvView === 'matrix' && s.matrix) {
         app.innerHTML = `
           <h2 class="tv-title center">📊 Celkový prehľad bodovania</h2>
           <div class="present-mx">${matrixHtml(s.matrix)}</div>
-          <div class="row" style="justify-content:center;margin-top:18px"><button id="tvMx" class="tv-btn">🏆 Späť na poradie</button></div>`;
-        document.getElementById('tvMx').onclick = () => { tvShowMatrix = false; tvRender(); };
-        return;
+          <div class="row" style="justify-content:center;margin-top:18px">${viewBtns('matrix')}</div>`;
+        return bindViews();
+      }
+      if (done && tvView === 'stats' && s.stats) {
+        app.innerHTML = `
+          <h2 class="tv-title center">📈 Štatistiky koštovky</h2>
+          <div class="present-st">${statsHtml(s.stats, s.matrix)}</div>
+          <div class="row" style="justify-content:center;margin-top:18px">${viewBtns('stats')}</div>`;
+        return bindViews();
       }
       const podiumMode = (s.settings || {}).revealMode === 'podium';
       const podiumNext = podiumMode && nextPlace <= 3;
@@ -396,7 +491,7 @@
         ${resultsHtml(showPodium ? sorted.slice(3) : s.reveal, showPodium ? sorted.length - 3 : total, { present: true, showLeft: false })}
         <div class="row" style="justify-content:center;margin-top:18px">
           ${!done ? `<button id="tvNext" class="tv-btn">${podiumNext ? '🏆 Odhaliť stupeň víťazov' : nextPlace === 1 ? '🥇 Odhaliť víťaza' : '🎁 Odhaliť ' + nextPlace + '. miesto'}</button>` : ''}
-          ${done && s.matrix ? '<button id="tvMx" class="tv-btn" style="background:var(--green)">📊 Celkový prehľad</button>' : ''}
+          ${done ? viewBtns('list') : ''}
           <button id="tvBack" class="secondary">↩︎ Späť o krok</button>
         </div>`;
     }
@@ -404,8 +499,7 @@
     if (next) next.onclick = () => tvReveal(step + 1);
     const back = document.getElementById('tvBack');
     if (back) back.onclick = () => tvReveal(step - 1);
-    const mx = document.getElementById('tvMx');
-    if (mx) mx.onclick = () => { tvShowMatrix = true; tvRender(); };
+    app.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { tvView = b.dataset.view; tvRender(); }));
   }
 
   async function tvReveal(step) {
@@ -423,7 +517,10 @@
     if (!localStorage.getItem(TV_KEY) || isAdmin() || !tState || tState.status !== 'closed') return;
     if (['Enter', ' ', 'ArrowRight', 'PageDown'].includes(e.key)) {
       if (tState.revealStep < tState.revealTotal) { e.preventDefault(); tvReveal(tState.revealStep + 1); }
-      else if (tState.matrix) { e.preventDefault(); tvShowMatrix = !tvShowMatrix; tvRender(); }
+      else {
+        const views = ['list', tState.matrix && 'matrix', tState.stats && 'stats'].filter(Boolean);
+        if (views.length > 1) { e.preventDefault(); tvView = views[(views.indexOf(tvView) + 1) % views.length]; tvRender(); }
+      }
     }
   }
   document.addEventListener('keydown', tvKeys);
@@ -481,8 +578,13 @@
     const st = meta.settings;
     const chk = (k, label) => `<label class="chk"><input type="checkbox" data-set="${k}" ${st[k] ? 'checked' : ''}> ${label}</label>`;
     el.innerHTML = `
+      <h2>🎲 Nastavenia hry</h2>
+      <p class="muted small">Zmeny platia hneď, bez nového nasadenia. Nezabudni kliknúť na „Uložiť nastavenia“.</p>
+      <div class="chk-grid" style="margin-bottom:14px">
+        ${chk('guessing', '🕵️ Hádanie autorov šalátov')}
+        ${chk('stats', '📈 Štatistiky po vyhodnotení')}
+      </div>
       <h2>🎉 Vyhodnotenie a oslava</h2>
-      <p class="muted small">Zmeny platia hneď, bez nového nasadenia.</p>
       <div class="mode-pick">
         <label class="chk"><input type="radio" name="revealMode" value="single" ${st.revealMode !== 'podium' ? 'checked' : ''}> <span><strong>Po jednom</strong><br><span class="muted small">Každé miesto zvlášť až po víťaza.</span></span></label>
         <label class="chk"><input type="radio" name="revealMode" value="podium" ${st.revealMode === 'podium' ? 'checked' : ''}> <span><strong>Stupeň víťazov</strong><br><span class="muted small">Po jednom po 4. miesto, potom top 3 naraz.</span></span></label>
@@ -517,7 +619,7 @@
       return settings;
     };
     el.querySelector('#partySave').onclick = async () => {
-      try { await adminApi('POST', '/settings', { settings: read() }); partyDirty = false; toast('Nastavenia oslavy uložené.'); } catch (e) { toast(e.message, true); }
+      try { await adminApi('POST', '/settings', { settings: read() }); partyDirty = false; toast('Nastavenia uložené.'); } catch (e) { toast(e.message, true); }
       adminLoad();
     };
     el.querySelector('#partyTest').onclick = () => {
@@ -664,7 +766,7 @@
 
     const rows = progress.map((p) => `<tr>
         <td>${p.kind === 'spectator' ? '👀 ' : ''}${esc(p.name)}${p.saladNum ? ` <span class="muted small">(č. ${p.saladNum})</span>` : ''}</td>
-        <td>${p.submitted && p.missing && p.missing.length ? `<span class="pill wait" title="Šalát pribudol po odoslaní. Zmaž známky, aby mohol hodnotiť znova.">chýba č. ${p.missing.join(', ')}</span>` : p.submitted ? '<span class="pill ok">odoslané</span>' : p.claimed ? '<span class="pill wait">hodnotí</span>' : '<span class="pill off">neprihlásený</span>'}</td>
+        <td>${p.submitted && p.missing && p.missing.length ? `<span class="pill wait" title="Šalát pribudol po odoslaní. Zmaž známky, aby mohol hodnotiť znova.">chýba č. ${p.missing.join(', ')}</span>` : p.submitted ? '<span class="pill ok">odoslané</span>' : p.claimed ? '<span class="pill wait">hodnotí</span>' : '<span class="pill off">neprihlásený</span>'}${meta.settings.guessing && p.guessed ? ' <span class="pill ok" title="Odoslal tipy autorov">🕵️ tipy</span>' : ''}</td>
         <td style="text-align:right"><div class="row" style="justify-content:flex-end;gap:6px">
           ${p.claimed ? armBtn('kick', p.id, '🚪 Vyhodiť', 'Odhlási telefón a uvoľní meno. Odoslané známky ostanú.') : ''}
           ${p.submitted ? armBtn('clear', p.id, '🗑️ Zmazať známky', 'Vymaže odoslané hodnotenie, človek môže hodnotiť znova.') : ''}

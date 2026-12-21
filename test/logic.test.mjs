@@ -184,7 +184,7 @@ assert.equal(r.data.music, null);
 assert.equal((await call('POST', '/admin/settings', { settings: { applause: false, musicStart: 42.5, musicLength: 20 } }, A)).status, 200);
 assert.equal((await call('POST', '/admin/settings', { settings: { musicLength: 1 } }, A)).status, 400);
 r = await call('GET', '/state');
-assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: false, music: true, musicStart: 42.5, musicLength: 20, revealMode: 'single' });
+assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: false, music: true, musicStart: 42.5, musicLength: 20, guessing: false, stats: true, revealMode: 'single' });
 {
   const bytes = new Uint8Array([1, 2, 3, 4, 5]);
   const up = await handle(new Request('https://x.test/api/admin/music', { method: 'POST', headers: { ...A, 'content-type': 'audio/mpeg', 'x-file-name': encodeURIComponent('refrén.mp3') }, body: bytes }), store);
@@ -220,6 +220,78 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   await call('POST', '/admin/settings', { settings: { revealMode: 'single' } }, A);
   assert.equal(await step(3), 3);
   assert.equal(await step(4), 4);
+}
+
+// Hádanie autorov a štatistiky
+{
+  await call('POST', '/admin/reset', {}, A);
+  r = await call('POST', '/admin/players', { players: [{ name: 'Ada', saladNum: 1 }, { name: 'Bob', saladNum: 2 }, { name: 'Cyril', saladNum: 3 }], spectators: [{ name: 'Dana' }] }, A);
+  const [ada, bob, cyr] = r.data.meta.players;
+  const [dana] = r.data.meta.spectators;
+  const t = {};
+  for (const v of [ada, bob, cyr, dana]) t[v.name] = (await call('POST', '/claim', { playerId: v.id })).data.token;
+  await call('POST', '/admin/status', { status: 'open' }, A);
+  const guess = (n, g) => call('POST', '/guess', { guesses: g }, { 'x-token': t[n] });
+  assert.equal((await guess('Ada', { 2: bob.id, 3: cyr.id })).status, 409, 'hádanie vypnuté');
+  await call('POST', '/admin/settings', { settings: { guessing: true } }, A);
+  assert.equal((await guess('Ada', { 2: bob.id })).status, 400, 'chýba tip pre č. 3');
+  r = await guess('Ada', { 1: bob.id, 2: bob.id, 3: cyr.id });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.myGuesses, { 2: bob.id, 3: cyr.id }, 'vlastný šalát sa nehádá');
+  assert.equal((await guess('Ada', { 2: bob.id, 3: cyr.id })).status, 409, 'tipy len raz');
+  assert.equal((await guess('Dana', { 1: bob.id, 2: ada.id, 3: cyr.id })).status, 200);
+  assert.equal((await guess('Bob', { 1: cyr.id, 3: ada.id })).status, 200);
+  r = await call('GET', '/state', null, { 'x-token': t.Ada });
+  assert.deepEqual(r.data.myGuesses, { 2: bob.id, 3: cyr.id });
+  assert.equal(r.data.stats, null, 'štatistiky až po vyhodnotení');
+  r = await call('GET', '/admin/state', null, A);
+  assert.equal(r.data.progress.find((p) => p.name === 'Ada').guessed, true);
+  assert.equal(r.data.progress.find((p) => p.name === 'Cyril').guessed, false);
+  await submit(t.Ada, { 1: 3, 2: 9, 3: 9 });
+  await submit(t.Bob, { 1: 6, 2: 10, 3: 2 });
+  await submit(t.Cyril, { 1: 7, 2: 8, 3: 4 });
+  await submit(t.Dana, { 1: 5, 2: 9, 3: 10 });
+  await call('POST', '/admin/status', { status: 'closed' }, A);
+  assert.equal((await guess('Cyril', { 1: ada.id, 2: bob.id })).status, 409, 'po uzavretí sa nehádá');
+  for (let i = 1; i <= 3; i++) await call('POST', '/reveal', { step: i });
+  r = await call('GET', '/state');
+  const st = r.data.stats;
+  assert.equal(st.strictest.name, 'Bob');   // 6,2 -> 4
+  assert.equal(st.generous.name, 'Ada');    // 9,9 -> 9
+  assert.equal(st.controversial.saladNum, 3); // 9,2,10
+  assert.equal(st.unanimous.saladNum, 2);     // 9,8,9
+  assert.equal(st.selfCritic.name, 'Ada');    // dal si 3
+  assert.equal(st.selfFan.name, 'Bob');       // 10 vs 8.67
+  assert.deepEqual(st.detectives.map((d) => [d.name, d.correct, d.total]), [['Ada', 2, 2], ['Dana', 1, 3], ['Bob', 0, 2]]);
+  await call('POST', '/admin/settings', { settings: { guessing: false, stats: false } }, A);
+  assert.equal((await call('GET', '/state')).data.stats, null, 'štatistiky vypnuté');
+  await call('POST', '/admin/settings', { settings: { stats: true } }, A);
+  const st2 = (await call('GET', '/state')).data.stats;
+  assert.equal(st2.detectives, undefined, 'bez hádania nie sú detektívi');
+}
+
+// Galéria
+{
+  const up = (body, headers) => handle(new Request('https://x.test/api/admin/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg', ...headers }, body }), store);
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 9, 9, 9]);
+  assert.equal((await up(jpg, { 'x-year': '2024' })).status, 401, 'bez PIN-u nie');
+  assert.equal((await up(jpg, { ...A, 'x-year': '1800' })).status, 400);
+  assert.equal((await up(jpg, { ...A, 'x-year': '2024', 'content-type': 'image/png' })).status, 400);
+  const res = await up(jpg, { ...A, 'x-year': '2024', 'x-w': '1600', 'x-h': '1200' });
+  assert.equal(res.status, 200);
+  const { id } = await res.json();
+  const th = await handle(new Request(`https://x.test/api/admin/photo/${id}/thumb`, { method: 'POST', headers: { ...A, 'content-type': 'image/jpeg' }, body: new Uint8Array([1, 2]) }), store);
+  assert.equal(th.status, 200);
+  r = await call('GET', '/gallery');
+  assert.deepEqual(r.data.photos.map((p) => [p.year, p.w, p.h, p.thumb]), [[2024, 1600, 1200, true]]);
+  const img = await handle(new Request(`https://x.test/api/photo/${id}/thumb`), store);
+  assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual([...new Uint8Array(await img.arrayBuffer())], [1, 2]);
+  await call('POST', '/admin/reset', {}, A);
+  assert.equal((await call('GET', '/gallery')).data.photos.length, 1, 'galéria ostane po resete');
+  assert.equal((await call('DELETE', '/admin/photo/' + id, null, A)).status, 200);
+  assert.equal((await call('GET', '/gallery')).data.photos.length, 0);
+  assert.equal((await handle(new Request(`https://x.test/api/photo/${id}`), store)).status, 404);
 }
 
 console.log('Všetky testy prešli ✓');

@@ -292,3 +292,27 @@ main { padding-top: 44px; }
 .p1 .pod-block { height: 260px; background: linear-gradient(160deg, #e8b84a, #b8861f); }
 .p2 .pod-block { height: 190px; background: linear-gradient(160deg, #b9c0c8, #8c949d); }
 .p3 .pod-block { height: 140px; background: linear-gradient(160deg, #d39361, #a5673a); }
+
+/* Hádanie autorov a štatistiky */
+.guess-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.guess-row .num { width: 40px; height: 40px; border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; font-weight: 800; flex: none; }
+.guess-row select { font-size: 1rem; padding: 10px; border-radius: 10px; border: 1px solid #cfd8d2; background: #fff; min-width: 0; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.st-tile { background: #fbf8f0; border: 1px solid #eadfc4; border-radius: 14px; padding: 14px; text-align: center; }
+.st-icon { font-size: 2rem; }
+.st-title { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-top: 4px; }
+.st-main { font-weight: 800; font-size: 1.15rem; color: var(--green); margin: 4px 0; }
+.st-sub { font-size: .85rem; color: var(--muted); }
+.st-det { margin-top: 16px; }
+.st-det h3 { font-size: 1rem; color: var(--green); margin: 0 0 8px; }
+.gx td { white-space: nowrap; font-size: .85rem; }
+.gx-ok { background: #e3f4e8; }
+.gx-bad { background: #fbe9e7; color: #8a3a2f; }
+.present-st { background: #fff; border-radius: 18px; padding: 20px; max-width: 1200px; margin: 0 auto; }
+.present-st .st-tile { padding: 20px; }
+.present-st .st-icon { font-size: 2.8rem; }
+.present-st .st-main { font-size: 1.5rem; }
+.present-st .st-sub, .present-st .st-title { font-size: 1rem; }
+.present-st .st-det h3 { font-size: 1.3rem; }
+.present-st .hist-list li { font-size: 1.2rem; }
+.present-st .gx td { font-size: 1.05rem; }
