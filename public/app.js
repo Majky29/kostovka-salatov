@@ -506,13 +506,13 @@
   // Prehľad na televízore: kto ešte nie je prihlásený, kto práve hodnotí a kto už odoslal.
   function tvBoard(s) {
     const groups = [
-      ['sent', '✅ Odoslali', s.players.filter((p) => p.submitted)],
-      ['busy', '✍️ Práve hodnotia', s.players.filter((p) => p.claimed && !p.submitted)],
       ['idle', '⏳ Ešte sa neprihlásili', s.players.filter((p) => !p.claimed && !p.submitted)],
+      ['busy', '✍️ Práve hodnotia', s.players.filter((p) => p.claimed && !p.submitted)],
+      ['sent', '✅ Odoslali', s.players.filter((p) => p.submitted)],
     ];
     return `<div class="tv-board">${groups.map(([cls, title, list]) => `
       <div class="tv-group g-${cls}"><div class="tv-group-title">${title} <span>${list.length}</span></div>
-        <div class="tv-names">${list.length ? list.map((p) => `<span class="tv-name ${cls}">${p.spectator ? '👀 ' : ''}${esc(p.name)}</span>`).join('') : '<span class="muted small">nikto</span>'}</div>
+        <div class="tv-names">${list.length ? list.map((p) => `<span class="tv-name ${cls}${p.spectator ? ' spect' : ''}">${cls === 'sent' ? '✅ ' : p.spectator ? '👀 ' : ''}${esc(p.name)}</span>`).join('') : '<span class="muted small">nikto</span>'}</div>
       </div>`).join('')}</div>`;
   }
 
