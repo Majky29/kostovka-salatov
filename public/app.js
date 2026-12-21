@@ -481,8 +481,32 @@
     } catch { /* skúsi pri ďalšom kole */ }
   }
 
+  // Celá obrazovka a ovládanie šípkami na diaľkovom ovládači.
+  const fsBtn = () => (document.fullscreenEnabled && !document.fullscreenElement ? '<button id="tvFs" class="secondary">⛶ Celá obrazovka</button>' : '');
+  function bindFs() {
+    const b = document.getElementById('tvFs');
+    if (b) b.onclick = () => document.documentElement.requestFullscreen().catch(() => toast('Tento prehliadač celú obrazovku nepovolil.', true));
+  }
+  document.addEventListener('fullscreenchange', () => { if (localStorage.getItem(TV_KEY) && tState && !isAdmin() && !isHistory()) tvRender(); });
+  const focusKey = (el) => (!el || !app.contains(el) ? null : el.id ? '#' + el.id : el.dataset.view ? `[data-view="${el.dataset.view}"]` : null);
+  let tvLastScreen = '';
+  function tvAfterRender(screenKey, prevFocus) {
+    bindFs();
+    if (screenKey !== tvLastScreen) {
+      // Nová obrazovka: späť hore a zamerať hlavné tlačidlo (Enter na ovládači ho stlačí).
+      tvLastScreen = screenKey;
+      window.scrollTo(0, 0);
+      const primary = document.getElementById('tvNext') || app.querySelector('[data-view]') || app.querySelector('#tvFs');
+      if (primary) primary.focus({ preventScroll: true });
+    } else if (prevFocus) {
+      const el = app.querySelector(prevFocus);
+      if (el) el.focus({ preventScroll: true });
+    }
+  }
+
   function tvRender() {
     const s = tState;
+    const prevFocus = focusKey(document.activeElement);
     who.innerHTML = '📺 Televízor · <a href="#" id="tvExit" style="color:#fff">ukončiť</a>';
     document.getElementById('tvExit').onclick = (e) => { e.preventDefault(); localStorage.removeItem(TV_KEY); start(); };
     app.className = 'wide tv';
@@ -501,9 +525,10 @@
               <div class="progress tv-progress"><div style="width:${pct}%"></div></div>` : ''}
             <p class="muted">Výsledky sa tu zobrazia po uzavretí súťaže.</p>
             <a class="hist-link" href="#historia" style="text-align:left;padding:0">🏆 História minulých ročníkov</a>
+            <div class="row" style="margin-top:14px">${fsBtn()}</div>
           </div>
         </div>`;
-      return;
+      return tvAfterRender('wait', prevFocus);
     }
 
     const total = s.revealTotal;
@@ -519,8 +544,8 @@
         <div class="tv-center">
           <h2 class="tv-title">🔒 Hodnotenie je uzavreté</h2>
           <p class="tv-status">Kto vyhral tohtoročnú koštovku?</p>
-          <button id="tvNext" class="tv-btn">🎉 Zobraziť výsledky</button>
-          <p class="muted small">Tlačidlo alebo Enter / medzerník</p>
+          <div class="row" style="justify-content:center"><button id="tvNext" class="tv-btn">🎉 Zobraziť výsledky</button>${fsBtn()}</div>
+          <p class="muted small">Šípkami vyber tlačidlo, potvrď OK / Enter</p>
         </div>`;
     } else {
       const done = step >= total;
@@ -534,36 +559,42 @@
       const bindViews = () => app.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { tvView = b.dataset.view; tvRender(); }));
       if (done && tvView === 'matrix' && s.matrix) {
         app.innerHTML = `
+          <div class="tv-controls">${viewBtns('matrix')}${fsBtn()}</div>
           <h2 class="tv-title center">📊 Celkový prehľad bodovania</h2>
-          <div class="present-mx">${matrixHtml(s.matrix)}</div>
-          <div class="row" style="justify-content:center;margin-top:18px">${viewBtns('matrix')}</div>`;
-        return bindViews();
+          <div class="present-mx">${matrixHtml(s.matrix)}</div>`;
+        bindViews();
+        return tvAfterRender('matrix', prevFocus);
       }
       if (done && tvView === 'stats' && s.stats) {
         app.innerHTML = `
+          <div class="tv-controls">${viewBtns('stats')}${fsBtn()}</div>
           <h2 class="tv-title center">📈 Štatistiky koštovky</h2>
-          <div class="present-st">${statsHtml(s.stats, s.matrix)}</div>
-          <div class="row" style="justify-content:center;margin-top:18px">${viewBtns('stats')}</div>`;
-        return bindViews();
+          <div class="present-st">${statsHtml(s.stats, s.matrix)}</div>`;
+        bindViews();
+        return tvAfterRender('stats', prevFocus);
       }
       const podiumMode = (s.settings || {}).revealMode === 'podium';
       const podiumNext = podiumMode && nextPlace <= 3;
       const sorted = [...s.reveal].sort((a, b) => a.place - b.place);
       const showPodium = podiumMode && done;
+      // Ovládanie je hore a nehýbe sa. Najnovšie odhalené miesto je vždy hneď pod ním,
+      // horšie miesta sa posúvajú nadol a môžu zmiznúť pod okrajom obrazovky.
       app.innerHTML = `
-        ${showPodium ? podiumHtml(sorted.slice(0, 3)) : winner ? `<div class="winner">🥇 Víťaz: Šalát č. ${winner.saladNum} – ${esc(winner.author)} 🥇</div>` : ''}
-        ${resultsHtml(showPodium ? sorted.slice(3) : s.reveal, showPodium ? sorted.length - 3 : total, { present: true, showLeft: false })}
-        <div class="row" style="justify-content:center;margin-top:18px">
+        <div class="tv-controls">
           ${!done ? `<button id="tvNext" class="tv-btn">${podiumNext ? '🏆 Odhaliť stupeň víťazov' : nextPlace === 1 ? '🥇 Odhaliť víťaza' : '🎁 Odhaliť ' + nextPlace + '. miesto'}</button>` : ''}
           ${done ? viewBtns('list') : ''}
           <button id="tvBack" class="secondary">↩︎ Späť o krok</button>
-        </div>`;
+          ${fsBtn()}
+        </div>
+        ${showPodium ? podiumHtml(sorted.slice(0, 3)) : winner ? `<div class="winner">🥇 Víťaz: Šalát č. ${winner.saladNum} – ${esc(winner.author)} 🥇</div>` : ''}
+        ${resultsHtml(showPodium ? sorted.slice(3) : s.reveal, showPodium ? sorted.length - 3 : total, { present: true, showLeft: false })}`;
     }
     const next = document.getElementById('tvNext');
     if (next) next.onclick = () => tvReveal(step + 1);
     const back = document.getElementById('tvBack');
     if (back) back.onclick = () => tvReveal(step - 1);
     app.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { tvView = b.dataset.view; tvRender(); }));
+    tvAfterRender('list:' + step, prevFocus);
   }
 
   async function tvReveal(step) {
@@ -577,15 +608,48 @@
     tBusy = false;
   }
 
-  function tvKeys(e) {
-    if (!localStorage.getItem(TV_KEY) || isAdmin() || !tState || tState.status !== 'closed') return;
-    if (['Enter', ' ', 'ArrowRight', 'PageDown'].includes(e.key)) {
-      if (tState.revealStep < tState.revealTotal) { e.preventDefault(); tvReveal(tState.revealStep + 1); }
-      else {
-        const views = ['list', tState.matrix && 'matrix', tState.stats && 'stats'].filter(Boolean);
-        if (views.length > 1) { e.preventDefault(); tvView = views[(views.indexOf(tvView) + 1) % views.length]; tvRender(); }
-      }
+  // Ovládač televízora: šípky presúvajú výber medzi tlačidlami, OK / Enter stlačí vybrané.
+  function moveFocus(dir) {
+    const items = [...document.querySelectorAll('#app button:not([disabled]), #app a[href], #tvExit')]
+      .filter((el) => el.offsetParent !== null);
+    if (!items.length) return false;
+    const cur = document.activeElement;
+    if (!items.includes(cur)) { (document.getElementById('tvNext') || items[0]).focus(); return true; }
+    const r0 = cur.getBoundingClientRect();
+    const c0 = { x: r0.left + r0.width / 2, y: r0.top + r0.height / 2 };
+    let best = null;
+    let bestScore = Infinity;
+    for (const el of items) {
+      if (el === cur) continue;
+      const r = el.getBoundingClientRect();
+      const c = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      const dx = c.x - c0.x;
+      const dy = c.y - c0.y;
+      const main = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy;
+      const side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
+      if (main <= 4) continue;
+      const score = main + side * 2;
+      if (score < bestScore) { bestScore = score; best = el; }
     }
+    if (!best) return false;
+    best.focus({ preventScroll: true });
+    best.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return true;
+  }
+  function tvKeys(e) {
+    if (!localStorage.getItem(TV_KEY) || isAdmin() || isHistory() || !tState) return;
+    const dirs = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+    if (dirs[e.key]) {
+      if (moveFocus(dirs[e.key])) e.preventDefault(); // inak sa stránka normálne posunie
+      return;
+    }
+    const focusedBtn = document.activeElement && document.activeElement.matches('#app button, #app a, #tvExit');
+    if ((e.key === 'Enter' || e.key === ' ') && !focusedBtn) {
+      // Nič nie je vybrané: Enter stlačí hlavné tlačidlo.
+      const primary = document.getElementById('tvNext') || app.querySelector('[data-view]');
+      if (primary) { e.preventDefault(); primary.click(); }
+    }
+    if (e.key === 'PageDown' && tState.status === 'closed' && tState.revealStep < tState.revealTotal) { e.preventDefault(); tvReveal(tState.revealStep + 1); }
   }
   document.addEventListener('keydown', tvKeys);
 

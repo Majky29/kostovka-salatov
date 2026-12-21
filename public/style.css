@@ -339,3 +339,11 @@ button.gal-th:hover img { transform: scale(1.05); }
 .guess-inline label { white-space: nowrap; }
 .guess-inline select, .guess-row select { font-size: 1rem; padding: 10px; border-radius: 10px; border: 1px solid #cfd8d2; background: #fff; min-width: 0; }
 .music-box + .music-box { margin-top: 10px; }
+
+/* Televízor: ovládanie hore, výrazný výber pre diaľkový ovládač */
+.tv-controls { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; padding: 12px 0 16px; margin-bottom: 8px; background: linear-gradient(var(--bg, #faf6ef) 75%, transparent); }
+body.tv-mode button:focus, body.tv-mode a:focus { outline: 5px solid var(--gold); outline-offset: 4px; box-shadow: 0 0 0 10px rgba(217,164,65,.25); }
+body.tv-mode button:focus:not(:focus-visible) { outline: 5px solid var(--gold); }
+body.tv-mode .tv-btn:focus { transform: scale(1.05); }
+body.tv-mode .tv-btn, body.tv-mode .tv-controls .secondary { transition: transform .15s; }
+body.tv-mode .tv-controls .secondary { font-size: clamp(1rem, 1.6vw, 1.3rem); padding: 14px 22px; }
