@@ -11,6 +11,7 @@ odhaľuje poradie od posledného miesta až po víťaza.
 - Hodnotí sa aj vlastný šalát (pre zábavu), do bodov sa však nepočíta. V celkovom prehľade je farebne zvýraznený.
 - Hráč ohodnotí všetky šaláty a hodnotenie **odošle** (s potvrdením). Odoslané hodnotenie platí a nedá sa zmeniť.
 - Poradie mien na úvodnej stránke je pri každom načítaní náhodné.
+- Stav každého mena ukazuje **semafor** (rovnako na úvodnej stránke aj na televízore): 🟢 môže sa pripojiť, 🟠 práve hodnotí, 🔴 odoslal. Televízor počas hodnotenia ukazuje mená v týchto troch skupinách.
 - Organizátor môže súťaž **reštartovať**: známky aj prihlásenia sa zmažú, hráči ostanú a všetci hodnotia odznova.
 - Známky sú tajné až do uzavretia súťaže.
 - Poradie podľa **súčtu bodov**; pri zhode rozhoduje viac desiatok, potom deviatok atď.
