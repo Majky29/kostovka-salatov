@@ -41,7 +41,7 @@ odhaľuje poradie od posledného miesta až po víťaza.
 - Reset ani reštart súťaže históriu, fotky, nastavenia ani nahraté zvuky nemažú.
 
 ## Adresy
-- `/` – hráči, diváci a televízor (voľba „Toto je televízor“ alebo tlačidlo „📺 Televízor“ v hornej lište, kým zariadenie nie je prihlásené)
+- `/` – hráči a diváci; televízor sa zapína tlačidlom „📺 Televízor“ v pravom hornom rohu (vidno ho, kým zariadenie nie je prihlásené)
 - `/#tv` – prepne zariadenie rovno na televízor (dá sa uložiť ako záložka)
 - `/#historia` – história výsledkov
 - `/#admin` – organizátor (pri prvom otvorení si nastavíš PIN)

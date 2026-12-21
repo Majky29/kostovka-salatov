@@ -214,11 +214,6 @@
         <div class="names">${specs}</div>
       </div>` : ''}
       <p class="muted small center">Nevidíš svoje meno? Ozvi sa organizátorovi.</p>
-      <div class="card">
-        <h2>📺 Televízor</h2>
-        <p class="muted small">Pre obrazovku, na ktorej sa na konci ukážu výsledky. Nehodnotí.</p>
-        <button id="tvBtn" class="secondary">Toto je televízor</button>
-      </div>
       ${historyLink}`;
     app.querySelectorAll('[data-claim]').forEach((b) => b.addEventListener('click', async () => {
       const name = b.textContent.trim();
@@ -231,7 +226,6 @@
       pLastJson = '';
       playerLoad();
     }));
-    document.getElementById('tvBtn').addEventListener('click', () => { localStorage.setItem(TV_KEY, '1'); start(); });
   }
 
   function playerVote() {
@@ -983,7 +977,7 @@
       ${meta.status !== 'setup' ? `<div class="row" style="margin-top:10px"><button class="${resetArmed === 'restart' ? 'danger' : 'secondary'}" data-reset="restart">${resetArmed === 'restart' ? 'Naozaj reštartovať? Klikni znova' : '🔄 Reštartovať súťaž'}</button>
         <span class="muted small grow">Zmaže všetky známky aj prihlásenia, hráči ostanú a všetci hodnotia odznova.</span></div>` : ''}
       ${meta.status === 'open' ? `<p class="small">Odoslané: <strong>${sentCount}</strong> z ${progress.length}${claimed.length && claimed.every((p) => p.submitted) ? ' · ✅ všetci prihlásení odoslali' : ''}</p>` : ''}
-      ${meta.status === 'closed' ? '<p class="small muted">Výsledky sa odhaľujú na televízore (na hlavnej stránke zvoľ „Toto je televízor“).</p>' : ''}`;
+      ${meta.status === 'closed' ? '<p class="small muted">Výsledky sa odhaľujú na televízore (tlačidlo „📺 Televízor“ vpravo hore alebo adresa /#tv).</p>' : ''}`;
 
     const rows = progress.map((p) => `<tr>
         <td>${p.kind === 'spectator' ? '👀 ' : ''}${esc(p.name)}${p.organizer ? ' <span title="Organizátor – netipuje autorov">🎩</span>' : ''}${p.saladNum ? ` <span class="muted small">(č. ${p.saladNum})</span>` : ''}</td>
