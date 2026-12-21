@@ -146,6 +146,9 @@
       const gTiles = [];
       if (st.mostGuessed) { const m = st.mostGuessed[0]; gTiles.push(tile('🎯', st.mostGuessed.length > 1 ? 'Najviac uhádnuté šaláty' : 'Najviac uhádnutý šalát', sal(st.mostGuessed), m.ok ? `autora uhádlo ${m.ok} z ${m.total} tipujúcich` : 'nikto neuhádol žiadny šalát')); }
       if (st.leastGuessed) { const m = st.leastGuessed[0]; gTiles.push(tile('🫥', st.leastGuessed.length > 1 ? 'Najmenej uhádnuté šaláty' : 'Najmenej uhádnutý šalát', sal(st.leastGuessed), m.ok ? `autora uhádlo len ${m.ok} z ${m.total} tipujúcich` : `autora neuhádol nikto z ${m.total} tipujúcich`)); }
+      if (st.ownMissed) gTiles.push(st.ownMissed.length
+        ? tile('🤦', st.ownMissed.length > 1 ? 'Nespoznali vlastný šalát' : 'Nespoznal vlastný šalát', st.ownMissed.map((x) => `${esc(x.name)} <span class="st-sub">(č. ${x.saladNum}, tipol ${esc(x.guessed)})</span>`).join('<br>'), 'na svoj šalát tipli niekoho iného')
+        : tile('🤦', 'Nespoznal vlastný šalát', 'Nikto', 'každý spoznal svoj šalát'));
       const gGrid = gTiles.length ? `<div class="st-grid" style="margin-bottom:14px">${gTiles.join('')}</div>` : '';
       det = `<div class="st-det">${gGrid}<h3>🕵️ Najlepší detektív (kto najpresnejšie uhádol autorov)</h3>${board.length ? `<ol class="hist-list">${board.map((d, i) => {
         const score = (x) => (x.total ? x.correct / x.total : 0);
