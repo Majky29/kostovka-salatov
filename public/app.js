@@ -300,8 +300,11 @@
 
   function playerSubmitted() {
     const s = pState;
+    // Známky a tipy autorov v jednej tabuľke: jeden riadok na šalát.
+    const nameOf = Object.fromEntries(s.players.map((p) => [p.id, p.name]));
+    const g = s.myGuesses;
     const list = Object.keys(s.myScores).map(Number).sort((a, b) => a - b)
-      .map((n) => `<tr><td>Šalát č. ${n}</td><td style="text-align:right"><strong>${s.myScores[n]}</strong></td></tr>`).join('');
+      .map((n) => `<tr><td>Šalát č. ${n}</td><td class="c"><strong>${s.myScores[n]}</strong></td>${g ? `<td class="r"><strong>${esc(nameOf[g[n]] || '?')}</strong></td>` : ''}</tr>`).join('');
     app.innerHTML = `
       <div class="card center sent">
         <div class="sent-icon">✅</div>
@@ -309,10 +312,11 @@
         <p>Ďakujeme. Tvoje známky sú uložené a platia.</p>
         <p class="muted small">Výsledky sa ukážu na televízore po uzavretí súťaže.</p>
       </div>
-      ${guessHtml()}
+      ${g ? '' : guessHtml()}
       <div class="card">
-        <h2>Tvoje známky</h2>
-        <table>${list}</table>
+        <h2>${g ? 'Tvoje známky a tipy' : 'Tvoje známky'}</h2>
+        <table class="my-sum"><tr><th>Šalát</th><th class="c">Známka</th>${g ? '<th class="r">🕵️ Tip autora</th>' : ''}</tr>${list}</table>
+        ${g ? '<p class="muted small">Koľko si uhádol, sa dozvieš v štatistikách po vyhodnotení.</p>' : ''}
       </div>
       ${historyLink}`;
     bindGuess();
@@ -325,12 +329,6 @@
     const s = pState;
     // Háda každý šalát vrátane svojho a v zozname je aj on sám, aby sa nič neprezradilo.
     const salads = s.salads;
-    if (s.myGuesses) {
-      const nameOf = Object.fromEntries(s.players.map((p) => [p.id, p.name]));
-      return `<div class="card"><h2>🕵️ Tvoje tipy autorov</h2>
-        <table>${salads.map((n) => `<tr><td>Šalát č. ${n}</td><td style="text-align:right"><strong>${esc(nameOf[s.myGuesses[n]] || '?')}</strong></td></tr>`).join('')}</table>
-        <p class="muted small">Koľko si uhádol, sa dozvieš v štatistikách po vyhodnotení.</p></div>`;
-    }
     if (!s.settings.guessing || s.me.organizer || s.status !== 'open' || !salads.length) return '';
     const done = salads.filter((n) => gDraft[n]).length;
     return `<div class="card guess">

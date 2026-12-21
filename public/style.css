@@ -420,3 +420,4 @@ body.tv-mode .pod-block { padding: 1.2vh 10px; }
 body.tv-mode .pod-pts { font-size: clamp(1.1rem, 4.4vh, 2.4rem); }
 body.tv-mode .pod-place { font-size: clamp(1.6rem, 6.5vh, 4rem); line-height: 1; }
 body.tv-mode .pod-salad { font-size: clamp(.8rem, 2.2vh, 1.1rem); }
+.my-sum .c { text-align: center; } .my-sum .r { text-align: right; }
