@@ -347,3 +347,6 @@ body.tv-mode button:focus:not(:focus-visible) { outline: 5px solid var(--gold); 
 body.tv-mode .tv-btn:focus { transform: scale(1.05); }
 body.tv-mode .tv-btn, body.tv-mode .tv-controls .secondary { transition: transform .15s; }
 body.tv-mode .tv-controls .secondary { font-size: clamp(1rem, 1.6vw, 1.3rem); padding: 14px 22px; }
+
+.admin-btn[hidden] { display: none; }
+.top-right .admin-btn + .admin-btn { margin-left: 6px; }

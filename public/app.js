@@ -189,6 +189,7 @@
 
   function playerRender() {
     const s = pState;
+    updateTvBtn();
     who.innerHTML = s.me ? `${s.me.kind === 'spectator' ? '👀 ' : '🧑‍🍳 '}${esc(s.me.name)}` : '';
     if (s.status === 'closed') return playerResults();
     if (!s.me) return playerChoose();
@@ -1108,7 +1109,18 @@
   }
 
   // ---------- štart ----------
+  // Tlačidlo „Televízor“ v lište: len keď zariadenie nie je prihlásené ako hráč ani ako televízor.
+  function updateTvBtn() {
+    const b = document.getElementById('tvHeaderBtn');
+    if (b) b.hidden = isAdmin() || !!localStorage.getItem(TV_KEY) || !!localStorage.getItem(TOKEN_KEY);
+  }
+
   function start() {
+    if (location.hash === '#tv') {
+      localStorage.setItem(TV_KEY, '1');
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    updateTvBtn();
     clearInterval(pollTimer);
     document.body.classList.remove('tv-mode');
     app.className = '';
