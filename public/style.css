@@ -422,3 +422,9 @@ body.tv-mode .pod-place { font-size: clamp(1.6rem, 6.5vh, 4rem); line-height: 1;
 body.tv-mode .pod-salad { font-size: clamp(.8rem, 2.2vh, 1.1rem); }
 .my-sum .c { text-align: center; } .my-sum .r { text-align: right; }
 .gx .gx-own { color: var(--muted); font-style: italic; }
+.medal-table th, .medal-table td { padding: 7px 6px; }
+.medal-table .c { text-align: center; width: 52px; }
+.medal-table .mt-place { width: 34px; color: var(--muted); font-weight: 700; }
+.medal-table .mt-zero { color: var(--muted); opacity: .5; }
+.medal-table .mt-years { font-size: .78rem; color: var(--muted); }
+.medal-card h3 { margin-top: 0; }

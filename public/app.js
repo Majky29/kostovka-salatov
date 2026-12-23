@@ -442,6 +442,27 @@
     </div>`;
   }
 
+  // Prehľad medailistov za celú históriu (miesto podľa poradia v ročníku, ako v zozname nižšie).
+  function medalTableHtml(history) {
+    const tally = {};
+    for (const h of history) h.entries.slice(0, 3).forEach((e, i) => {
+      const t = (tally[e.name] ||= { name: e.name, m: [0, 0, 0], years: [] });
+      t.m[i]++;
+      if (i === 0) t.years.push(h.year);
+    });
+    const rows = Object.values(tally).sort((a, b) => b.m[0] - a.m[0] || b.m[1] - a.m[1] || b.m[2] - a.m[2] || a.name.localeCompare(b.name, 'sk'));
+    if (!rows.length) return '';
+    const missing = history.filter((h) => h.entries.length < 3).map((h) => h.year).sort((a, b) => a - b);
+    return `<div class="card medal-card"><h3>🏅 Medailisti všetkých čias</h3>
+      <table class="medal-table"><thead><tr><th></th><th>Meno</th><th class="c">🥇</th><th class="c">🥈</th><th class="c">🥉</th><th class="c">Spolu</th></tr></thead>
+      <tbody>${rows.map((r, i) => {
+        const place = rows.findIndex((x) => x.m.join() === r.m.join());
+        return `<tr><td class="mt-place">${place + 1}.</td><td><strong>${esc(r.name)}</strong>${r.years.length ? `<div class="mt-years">víťaz ${r.years.sort((a, b) => a - b).join(', ')}</div>` : ''}</td>${r.m.map((n) => `<td class="c ${n ? '' : 'mt-zero'}">${n || '–'}</td>`).join('')}<td class="c"><strong>${r.m[0] + r.m[1] + r.m[2]}</strong></td></tr>`;
+      }).join('')}</tbody></table>
+      ${missing.length ? `<p class="muted small" style="margin:10px 0 0">Neúplné výsledky: ${missing.join(', ')}. Máte doma staré výsledky? Doplňte ich a tabuľka sa spresní. 😉</p>` : ''}
+    </div>`;
+  }
+
   async function historyPage() {
     who.innerHTML = '';
     app.innerHTML = '<p class="muted center">Načítavam…</p>';
@@ -458,6 +479,7 @@
     app.innerHTML = `
       <a class="hist-back" href="#">← Späť</a>
       <h2 class="hist-title">🏆 História výsledkov</h2>
+      ${medalTableHtml(history)}
       ${list.length ? list.map(historyYearHtml).join('') : '<div class="card"><p class="muted">Zatiaľ tu nie sú žiadne ročníky.</p></div>'}`;
     app.querySelector('.hist-back').onclick = (e) => { e.preventDefault(); history_back(); };
     app.querySelectorAll('[data-photo]').forEach((b) => (b.onclick = () => {
