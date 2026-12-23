@@ -37,6 +37,7 @@ odhaľuje poradie od posledného miesta až po víťaza.
 
 ## História výsledkov
 - Stránka `/#historia` (odkaz na úvodnej stránke): ročníky od najnovšieho, top 3 s medailami a rozbaľovacie celé poradie.
+- Na začiatku je tabuľka **Medailisti všetkých čias** (počty 🥇 🥈 🥉 z uloženej histórie, roky víťazstiev a zoznam ročníkov s neúplnými výsledkami). Mená treba v každom ročníku písať rovnako.
 - Organizátor ju upravuje v admine (riadok = miesto, `Meno; body`, body nepovinné). Po uzavretí súťaže ide tohtoročné poradie uložiť jedným tlačidlom.
 - Ku každému ročníku (aj minulým) sa dajú v admine nahrať **fotky**. Prehliadač ich pred nahratím zmenší a v histórii sa dajú prezerať na celú obrazovku (šípky, potiahnutie prstom).
 - Reset ani reštart súťaže históriu, fotky, nastavenia ani nahraté zvuky nemažú.
