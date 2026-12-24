@@ -18,11 +18,13 @@
   <circle cx="24" cy="33" r="1.9" fill="#7aa83c"/>
   <rect x="30" y="18.5" width="4" height="3.5" rx="1" fill="#a7b85a"/>
   <rect x="49" y="32" width="3.5" height="3" rx="1" fill="#a7b85a"/>
-  <!-- petržlenová vňať -->
-  <path d="M32 16 C31 12 28 10 25.5 10.5 M32 16 C33 11.5 36 9.5 38.5 10.5 M32 16 L32 11" stroke="#3f7d3a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-  <circle cx="25.5" cy="10.5" r="2.4" fill="#4f9a45"/>
-  <circle cx="38.5" cy="10.5" r="2.4" fill="#4f9a45"/>
-  <circle cx="32" cy="9.5" r="2.4" fill="#5aa84e"/>
+  <!-- vianočná čiapka -->
+  <g transform="rotate(-6 32 15)">
+    <path d="M22.5 14 C23 7 28 2.2 34 2.2 C40 2.2 45 5 48.5 10.5 L50.5 14.5 L47 15.5 C45.5 12.5 43.5 10 41.2 9 C42 10.8 42.3 12.5 42 14 Z" fill="#c8312a"/>
+    <path d="M27.5 6.5 C30 4.6 33 4 36 4.4" stroke="#e5524a" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".85"/>
+    <rect x="20.5" y="12.2" width="23.5" height="5" rx="2.5" fill="#fffdf7" stroke="#e8e1d3" stroke-width=".7"/>
+    <circle cx="50" cy="16.2" r="3.2" fill="#fffdf7" stroke="#e8e1d3" stroke-width=".7"/>
+  </g>
   <!-- miska -->
   <path d="M5 35 H59 C58 48 47 56 32 56 C17 56 6 48 5 35 Z" fill="#fdfbf6" stroke="#e5ddcf" stroke-width="1"/>
   <path d="M6.3 40 H57.7" stroke="#b3322b" stroke-width="2.2"/>
