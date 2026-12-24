@@ -622,7 +622,7 @@
       // horšie miesta sa posúvajú nadol a môžu zmiznúť pod okrajom obrazovky.
       app.innerHTML = `
         <div class="tv-controls">
-          ${!done ? `<button id="tvNext" class="tv-btn">${podiumNext ? '🏆 Odhaliť stupeň víťazov' : nextPlace === 1 ? '🥇 Odhaliť víťaza' : '🎁 Odhaliť ' + nextPlace + '. miesto'}</button>` : ''}
+          ${!done ? `<button id="tvNext" class="tv-btn" ${podiumNext || nextPlace === 1 ? `data-final="${podiumNext ? 'podium' : 'winner'}"` : ''}>${podiumNext ? '🏆 Odhaliť stupeň víťazov' : nextPlace === 1 ? '🥇 Odhaliť víťaza' : '🎁 Odhaliť ' + nextPlace + '. miesto'}</button>` : ''}
           ${done ? viewBtns('list') : ''}
           <button id="tvBack" class="secondary">↩︎ Späť o krok</button>
           ${fsBtn()}
@@ -631,15 +631,35 @@
         ${resultsHtml(showPodium ? sorted.slice(3) : s.reveal, showPodium ? sorted.length - 3 : total, { present: true, showLeft: false })}`;
     }
     const next = document.getElementById('tvNext');
-    if (next) next.onclick = () => tvReveal(step + 1);
+    if (next) next.onclick = () => (next.dataset.final ? tvCountdown(next.dataset.final === 'podium' ? '🥁 Na stupni víťazov sú…' : '🥁 A víťazom sa stáva…', () => tvReveal(step + 1)) : tvReveal(step + 1));
     const back = document.getElementById('tvBack');
     if (back) back.onclick = () => tvReveal(step - 1);
     app.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { tvView = b.dataset.view; tvRender(); }));
     tvAfterRender('list:' + step, prevFocus);
   }
 
+  // Krátky odpočet 3-2-1 s vírením bubna pred odhalením víťaza (aj stupňa víťazov).
+  let tCounting = false;
+  function tvCountdown(label, done) {
+    if (tCounting || tBusy) return;
+    tCounting = true;
+    const secs = 3;
+    const ov = document.createElement('div');
+    ov.className = 'countdown';
+    document.body.appendChild(ov);
+    if (window.Celebration && Celebration.drumRoll) Celebration.drumRoll(secs);
+    let n = secs;
+    const tick = () => {
+      if (n === 0) { ov.remove(); tCounting = false; done(); return; }
+      ov.innerHTML = `<div class="cd-label">${label}</div><div class="cd-num">${n}</div>`;
+      n--;
+      setTimeout(tick, 1000);
+    };
+    tick();
+  }
+
   async function tvReveal(step) {
-    if (tBusy) return;
+    if (tBusy || tCounting) return;
     tBusy = true;
     try {
       await api('POST', '/reveal', { step });
@@ -690,7 +710,7 @@
       const primary = document.getElementById('tvNext') || app.querySelector('[data-view]');
       if (primary) { e.preventDefault(); primary.click(); }
     }
-    if (e.key === 'PageDown' && tState.status === 'closed' && tState.revealStep < tState.revealTotal) { e.preventDefault(); tvReveal(tState.revealStep + 1); }
+    if (e.key === 'PageDown' && tState.status === 'closed' && tState.revealStep < tState.revealTotal) { e.preventDefault(); const nb = document.getElementById('tvNext'); if (nb) nb.click(); }
   }
   document.addEventListener('keydown', tvKeys);
 

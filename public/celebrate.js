@@ -233,6 +233,71 @@
     running = { stop: () => { cancelAnimationFrame(raf); c._cleanup(); } };
   }
 
+  // Vírenie bubna pred vyhlásením víťaza: rýchle údery na malý bubon so zosilnením,
+  // na konci úder do činelu. Syntetizované, bez nahratého súboru.
+  function drumRoll(seconds) {
+    const ac = audio();
+    if (!ac) return;
+    const t0 = ac.currentTime + 0.05;
+    const noise = noiseBuffer(ac, 0.5);
+    const hit = (t, vol) => {
+      const src = ac.createBufferSource();
+      src.buffer = noise;
+      src.playbackRate.value = 0.9 + Math.random() * 0.2;
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1800 + Math.random() * 300;
+      bp.Q.value = 0.8;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      src.connect(bp).connect(g).connect(ac.destination);
+      src.start(t, Math.random() * 0.3, 0.1);
+      // telo bubna
+      const o = ac.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(190, t);
+      o.frequency.exponentialRampToValueAtTime(120, t + 0.06);
+      const og = ac.createGain();
+      og.gain.setValueAtTime(vol * 0.35, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      o.connect(og).connect(ac.destination);
+      o.start(t);
+      o.stop(t + 0.08);
+    };
+    const rate = 22; // úderov za sekundu
+    const n = Math.floor(seconds * rate);
+    for (let i = 0; i < n; i++) {
+      const k = i / n;
+      hit(t0 + i / rate + (Math.random() - 0.5) * 0.006, 0.08 + 0.42 * k * k);
+    }
+    // záverečný úder: bubon + činel
+    const tEnd = t0 + seconds;
+    hit(tEnd, 0.7);
+    const b = ac.createOscillator();
+    b.type = 'sine';
+    b.frequency.setValueAtTime(110, tEnd);
+    b.frequency.exponentialRampToValueAtTime(45, tEnd + 0.5);
+    const bg = ac.createGain();
+    bg.gain.setValueAtTime(0.6, tEnd);
+    bg.gain.exponentialRampToValueAtTime(0.001, tEnd + 0.7);
+    b.connect(bg).connect(ac.destination);
+    b.start(tEnd);
+    b.stop(tEnd + 0.75);
+    const cs = ac.createBufferSource();
+    cs.buffer = noiseBuffer(ac, 2.5);
+    const hp = ac.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 5000;
+    const cg = ac.createGain();
+    cg.gain.setValueAtTime(0.0001, tEnd);
+    cg.gain.exponentialRampToValueAtTime(0.35, tEnd + 0.01);
+    cg.gain.exponentialRampToValueAtTime(0.001, tEnd + 2.3);
+    cs.connect(hp).connect(cg).connect(ac.destination);
+    cs.start(tEnd);
+  }
+
   function stop() {
     if (running) { running.stop(); running = null; }
   }
@@ -242,5 +307,5 @@
   window.addEventListener('pointerdown', unlock, { once: true });
   window.addEventListener('keydown', unlock, { once: true });
 
-  window.Celebration = { run, stop, stopMusic, preload };
+  window.Celebration = { run, stop, stopMusic, preload, drumRoll };
 })();
