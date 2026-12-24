@@ -337,4 +337,29 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   assert.equal((await handle(new Request(`https://x.test/api/photo/${id}`), store)).status, 404);
 }
 
+
+// Nekoštujúci autor: nehodnotí, jeho šalát dostane prepočítané body.
+{
+  const store2 = memStore();
+  const call = async (method, path, body, headers = {}) => {
+    const res = await handle(new Request('https://x.test/api' + path, { method, headers: { 'content-type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined }), store2);
+    return { status: res.status, data: await res.json() };
+  };
+  await call('POST', '/admin/init', { pin: '1234' });
+  await call('POST', '/admin/players', { players: [{ name: 'Ada', saladNum: 1 }, { name: 'Bob', saladNum: 2 }, { name: 'Nik', saladNum: 3, noTaste: true }], spectators: [] }, A);
+  await call('POST', '/admin/status', { status: 'open' }, A);
+  let st = (await call('GET', '/state')).data;
+  assert.equal(st.voterCount, 2, 'nekoštujúci sa nepočíta do hodnotiteľov');
+  const id = Object.fromEntries(st.players.map((p) => [p.name, p.id]));
+  assert.equal((await call('POST', '/claim', { playerId: id.Nik })).status, 409, 'nekoštujúci sa neprihlási');
+  const tA = (await call('POST', '/claim', { playerId: id.Ada })).data.token;
+  const tB = (await call('POST', '/claim', { playerId: id.Bob })).data.token;
+  await call('POST', '/submit', { scores: { 1: 5, 2: 8, 3: 6 } }, { 'x-token': tA });
+  await call('POST', '/submit', { scores: { 1: 7, 2: 5, 3: 9 } }, { 'x-token': tB });
+  await call('POST', '/admin/status', { status: 'closed' }, A);
+  for (let i = 1; i <= 3; i++) await call('POST', '/reveal', { step: i });
+  st = (await call('GET', '/state')).data;
+  const tot = Object.fromEntries(st.reveal.map((r) => [r.saladNum, r.total]));
+  assert.deepEqual(tot, { 1: 7, 2: 8, 3: 7.5 }, 'šalát nekoštujúceho: (6+9) mínus jeden priemer = 7,5');
+}
 console.log('Všetky testy prešli ✓');

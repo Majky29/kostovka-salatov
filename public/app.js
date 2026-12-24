@@ -14,6 +14,7 @@
   // ---------- pomocné ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const bodov = (n) => (n === 1 ? 'bod' : n >= 2 && n <= 4 ? 'body' : 'bodov');
+  const pts = (n) => String(n).replace('.', ',');
   let toastTimer;
   function toast(msg, isError) {
     const t = document.getElementById('toast');
@@ -74,7 +75,7 @@
         <div class="pod-medal">${placeIcon(r.place)}</div>
         <div class="pod-name">${esc(r.author)}</div>
         <div class="pod-salad">Šalát č. ${r.saladNum}</div>
-        <div class="pod-block"><div class="pod-pts">${r.total}<span> ${bodov(r.total)}</span></div><div class="pod-place">${r.place}</div></div>
+        <div class="pod-block"><div class="pod-pts">${pts(r.total)}<span> ${bodov(r.total)}</span></div><div class="pod-place">${r.place}</div></div>
       </div>`).join('')}</div>`;
   }
 
@@ -93,7 +94,7 @@
           <div class="res-title">Šalát č. ${r.saladNum} – ${esc(r.author)}</div>
           <div class="muted small">Najvyššia známka: <strong>${r.max}</strong> · Najnižšia: <strong>${r.min}</strong></div>
         </div>
-        <div class="avg">${r.total}<span class="small muted"> ${bodov(r.total)}</span></div>
+        <div class="avg">${pts(r.total)}<span class="small muted"> ${bodov(r.total)}</span></div>
       </div>`).join('');
     const left = total - rows.length;
     return `<div class="results ${opts.present ? 'present' : ''}">
@@ -110,7 +111,7 @@
       if (c.saladNum === r.saladNum) return `<td class="c mx-own" title="Vlastný šalát – nepočíta sa do bodov">${v ?? '–'}</td>`;
       return `<td class="c ${v === 10 ? 'mx-ten' : ''}">${v ?? ''}</td>`;
     }).join('')}</tr>`).join('');
-    const totals = m.salads.map((c) => `<td class="c"><strong>${c.total ?? ''}</strong></td>`).join('');
+    const totals = m.salads.map((c) => `<td class="c"><strong>${c.total == null ? '' : pts(c.total)}</strong></td>`).join('');
     const places = m.salads.map((c) => `<td class="c">${c.place ? placeIcon(c.place) : ''}</td>`).join('');
     return `<div class="mx-wrap"><table class="mx">
       <thead><tr><th class="mx-name">Hodnotiteľ / Šalát</th>${head}</tr></thead>
@@ -212,7 +213,7 @@
       const label = p.submitted ? '<span class="st-chip sent">odoslané</span>' : p.claimed ? '<span class="st-chip busy">práve hodnotí</span>' : '';
       return `<button data-claim="${p.id}" class="${p.spectator ? 'spect' : ''} ${state ? 'taken ' + state : ''}" ${state ? 'disabled' : ''}>${esc(p.name)}${label}</button>`;
     };
-    const parts = shuffled(s.players.filter((p) => !p.spectator)).map(btn).join('');
+    const parts = shuffled(s.players.filter((p) => !p.spectator && !p.noTaste)).map(btn).join('');
     const specs = shuffled(s.players.filter((p) => p.spectator)).map(btn).join('');
     app.innerHTML = `
       <div class="card">
@@ -533,10 +534,11 @@
 
   // Prehľad na televízore: kto ešte nie je prihlásený, kto práve hodnotí a kto už odoslal.
   function tvBoard(s) {
+    const voters = s.players.filter((p) => !p.noTaste);
     const groups = [
-      ['idle', '🟢 Môžu sa pripojiť', s.players.filter((p) => !p.claimed && !p.submitted)],
-      ['busy', '🟠 Práve hodnotia', s.players.filter((p) => p.claimed && !p.submitted)],
-      ['sent', '🔴 Odoslali', s.players.filter((p) => p.submitted)],
+      ['idle', '🟢 Môžu sa pripojiť', voters.filter((p) => !p.claimed && !p.submitted)],
+      ['busy', '🟠 Práve hodnotia', voters.filter((p) => p.claimed && !p.submitted)],
+      ['sent', '🔴 Odoslali', voters.filter((p) => p.submitted)],
     ];
     return `<div class="tv-board">${groups.map(([cls, title, list]) => `
       <div class="tv-group g-${cls}"><div class="tv-group-title">${title} <span>${list.length}</span></div>
@@ -1031,6 +1033,7 @@
     }
 
     const claimed = progress.filter((p) => p.claimed);
+    const tasters = progress.filter((p) => !p.noTaste);
     const sentCount = progress.filter((p) => p.submitted).length;
     document.getElementById('a-status').innerHTML = `
       <h2>Stav súťaže</h2>
@@ -1042,12 +1045,12 @@
       </div>
       ${meta.status !== 'setup' ? `<div class="row" style="margin-top:10px"><button class="${resetArmed === 'restart' ? 'danger' : 'secondary'}" data-reset="restart">${resetArmed === 'restart' ? 'Naozaj reštartovať? Klikni znova' : '🔄 Reštartovať súťaž'}</button>
         <span class="muted small grow">Zmaže všetky známky aj prihlásenia, hráči ostanú a všetci hodnotia odznova.</span></div>` : ''}
-      ${meta.status === 'open' ? `<p class="small">Odoslané: <strong>${sentCount}</strong> z ${progress.length}${claimed.length && claimed.every((p) => p.submitted) ? ' · ✅ všetci prihlásení odoslali' : ''}</p>` : ''}
+      ${meta.status === 'open' ? `<p class="small">Odoslané: <strong>${sentCount}</strong> z ${tasters.length}${claimed.length && claimed.every((p) => p.submitted) ? ' · ✅ všetci prihlásení odoslali' : ''}</p>` : ''}
       ${meta.status === 'closed' ? '<p class="small muted">Výsledky sa odhaľujú na televízore (tlačidlo „📺 Televízor“ vpravo hore alebo adresa /#tv).</p>' : ''}`;
 
     const rows = progress.map((p) => `<tr>
         <td>${p.kind === 'spectator' ? '👀 ' : ''}${esc(p.name)}${p.organizer ? ' <span title="Organizátor – netipuje autorov">🎩</span>' : ''}${p.saladNum ? ` <span class="muted small">(č. ${p.saladNum})</span>` : ''}</td>
-        <td>${p.submitted && p.missing && p.missing.length ? `<span class="pill wait" title="Šalát pribudol po odoslaní. Zmaž známky, aby mohol hodnotiť znova.">chýba č. ${p.missing.join(', ')}</span>` : p.submitted ? '<span class="pill ok">odoslané</span>' : p.claimed ? '<span class="pill wait">hodnotí</span>' : '<span class="pill off">neprihlásený</span>'}${meta.settings.guessing && p.guessed ? ' <span class="pill ok" title="Odoslal tipy autorov">🕵️ tipy</span>' : ''}</td>
+        <td>${p.noTaste ? '<span class="pill off">🚫 nekoštuje</span>' : p.submitted && p.missing && p.missing.length ? `<span class="pill wait" title="Šalát pribudol po odoslaní. Zmaž známky, aby mohol hodnotiť znova.">chýba č. ${p.missing.join(', ')}</span>` : p.submitted ? '<span class="pill ok">odoslané</span>' : p.claimed ? '<span class="pill wait">hodnotí</span>' : '<span class="pill off">neprihlásený</span>'}${meta.settings.guessing && p.guessed ? ' <span class="pill ok" title="Odoslal tipy autorov">🕵️ tipy</span>' : ''}</td>
         <td style="text-align:right"><div class="row" style="justify-content:flex-end;gap:6px">
           ${p.claimed ? armBtn('kick', p.id, '🚪 Vyhodiť', 'Odhlási telefón a uvoľní meno. Odoslané známky ostanú.') : ''}
           ${p.submitted ? armBtn('clear', p.id, '🗑️ Zmazať známky', 'Vymaže odoslané hodnotenie, človek môže hodnotiť znova.') : ''}
@@ -1087,12 +1090,12 @@
     document.getElementById('a-editor').innerHTML = `
       <h2>Hráči a šaláty</h2>
       <p class="muted small">Každý, kto priniesol šalát, a číslo jeho šalátu.</p>
-      <table id="edTable"><tr><th>Meno</th><th>Číslo šalátu</th><th title="Organizátor pripravuje šaláty, preto netipuje autorov">Organizátor</th><th></th></tr>${rows}</table>
+      <table id="edTable"><tr><th>Meno</th><th>Číslo šalátu</th><th title="Organizátor pripravuje šaláty, preto netipuje autorov">Organizátor</th><th title="Priniesol šalát, ale nekoštuje: nehodnotí ani netipuje, jeho šalát sa hodnotí">Nekoštuje</th><th></th></tr>${rows}</table>
       <button class="secondary" id="edAdd" style="margin-top:10px">+ Pridať hráča</button>
       <h2 style="margin-top:18px">👀 Diváci</h2>
       <p class="muted small">Hodnotia všetky šaláty, ale žiadny nepriniesli. Ich hlas má rovnakú váhu.</p>
       <table id="spTable"><tr><th>Meno</th><th title="Organizátor pripravuje šaláty, preto netipuje autorov">Organizátor</th><th></th></tr>${(meta.spectators || []).map(spectRow).join('')}</table>
-      <p class="muted small">🎩 <strong>Organizátor</strong> (nepovinné) pripravuje a čísluje šaláty, takže vie, čí je ktorý. Hodnotí normálne, ale autorov netipuje a v tabuľke tipovania nie je.</p>
+      <p class="muted small">🎩 <strong>Organizátor</strong> (nepovinné) pripravuje a čísluje šaláty, takže vie, čí je ktorý. Hodnotí normálne, ale autorov netipuje a v tabuľke tipovania nie je.<br>🚫 <strong>Nekoštuje</strong> (nepovinné): priniesol šalát, ale sám nehodnotí ani netipuje. Nie je v zozname na prihlásenie, jeho šalát sa hodnotí a tipuje normálne. Keďže mu chýba vynechaná vlastná známka, odpočíta sa mu jedna priemerná známka, aby mal rovnaký počet hodnotení ako ostatní.</p>
       <button class="secondary" id="spAdd" style="margin-top:10px">+ Pridať diváka</button>
       <button id="edSave" class="big" style="margin-top:16px">Uložiť hráčov a divákov</button>
       ${meta.status !== 'setup' ? '<p class="small muted">Pozor: súťaž už beží. Odstránením hráča sa zmažú aj jeho známky.</p>' : ''}`;
@@ -1105,6 +1108,7 @@
       <td><input type="text" class="ed-name" value="${esc(p.name)}" placeholder="Meno" maxlength="40"></td>
       <td class="n"><input type="number" class="ed-num" value="${esc(p.saladNum)}" min="1" max="99" inputmode="numeric"></td>
       <td class="c" style="width:1%"><input type="checkbox" class="ed-org" ${p.organizer ? 'checked' : ''} title="Organizátor – netipuje autorov"></td>
+      <td class="c" style="width:1%"><input type="checkbox" class="ed-notaste" ${p.noTaste ? 'checked' : ''} title="Nekoštuje – nehodnotí ani netipuje"></td>
       <td><button class="secondary ed-del" title="Odstrániť">✕</button></td></tr>`;
 
   function bindAdmin() {
@@ -1154,7 +1158,7 @@
     };
     document.getElementById('edSave').onclick = async () => {
       const players = [...ed.querySelectorAll('tr[data-id]')]
-        .map((tr) => ({ id: tr.dataset.id || undefined, name: tr.querySelector('.ed-name').value, saladNum: Number(tr.querySelector('.ed-num').value), organizer: tr.querySelector('.ed-org').checked }))
+        .map((tr) => ({ id: tr.dataset.id || undefined, name: tr.querySelector('.ed-name').value, saladNum: Number(tr.querySelector('.ed-num').value), organizer: tr.querySelector('.ed-org').checked, noTaste: tr.querySelector('.ed-notaste').checked }))
         .filter((p) => p.name.trim());
       const spectators = [...ed.querySelectorAll('tr[data-sid]')]
         .map((tr) => ({ id: tr.dataset.sid || undefined, name: tr.querySelector('.sp-name').value, organizer: tr.querySelector('.ed-org').checked }))
