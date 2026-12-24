@@ -108,8 +108,9 @@
     const head = m.salads.map((c) => `<th class="c"><div class="mx-num">${c.saladNum}</div><div class="mx-author">${esc(c.author)}</div></th>`).join('');
     const rows = m.rows.map((r) => `<tr><th class="mx-name">${r.kind === 'spectator' ? '👀 ' : ''}${esc(r.name)}</th>${m.salads.map((c) => {
       const v = r.scores[c.saladNum];
-      if (c.saladNum === r.saladNum) return `<td class="c mx-own" title="Vlastný šalát – nepočíta sa do bodov">${v ?? '–'}</td>`;
-      return `<td class="c ${v === 10 ? 'mx-ten' : ''}">${v ?? ''}</td>`;
+      const cut = c.drop && (c.drop.hi === r.id || c.drop.lo === r.id);
+      const own = c.saladNum === r.saladNum;
+      return `<td class="c ${own ? 'mx-own' : ''} ${v === 10 && !own ? 'mx-ten' : ''} ${cut ? 'mx-cut' : ''}" title="${cut ? 'Škrtnutá známka' : own ? 'Vlastný šalát' : ''}">${v ?? ''}</td>`;
     }).join('')}</tr>`).join('');
     const totals = m.salads.map((c) => `<td class="c"><strong>${c.total == null ? '' : pts(c.total)}</strong></td>`).join('');
     const places = m.salads.map((c) => `<td class="c">${c.place ? placeIcon(c.place) : ''}</td>`).join('');
@@ -118,7 +119,7 @@
       <tbody>${rows}</tbody>
       <tfoot><tr><th class="mx-name">Spolu bodov</th>${totals}</tr><tr><th class="mx-name">Miesto</th>${places}</tr></tfoot>
     </table></div>
-    <p class="mx-legend"><span class="mx-own-key">7</span> hodnotenie vlastného šalátu, do bodov sa nepočíta · <span class="mx-ten-key">10</span> desiatka</p>`;
+    <p class="mx-legend"><span class="mx-cut-key">7</span> škrtnutá najvyššia a najnižšia známka šalátu · <span class="mx-own-key">7</span> vlastný šalát (počíta sa) · <span class="mx-ten-key">10</span> desiatka</p>`;
   }
 
   // Zábavné štatistiky po vyhodnotení.
@@ -247,7 +248,7 @@
     if (s.mySubmitted) { draft = null; return playerSubmitted(); }
     if (draft === null) draft = {};
 
-    const mine = s.salads; // hodnotí sa aj vlastný šalát, do bodov sa nepočíta
+    const mine = s.salads; // hodnotí sa aj vlastný šalát a počíta sa
     const guessing = s.settings.guessing && !s.myGuesses && !s.me.organizer;
     const done = mine.filter((n) => draft[n]).length;
     const gDone = guessing ? mine.filter((n) => gDraft[n]).length : mine.length;
@@ -1095,7 +1096,7 @@
       <h2 style="margin-top:18px">👀 Diváci</h2>
       <p class="muted small">Hodnotia všetky šaláty, ale žiadny nepriniesli. Ich hlas má rovnakú váhu.</p>
       <table id="spTable"><tr><th>Meno</th><th title="Organizátor pripravuje šaláty, preto netipuje autorov">Organizátor</th><th></th></tr>${(meta.spectators || []).map(spectRow).join('')}</table>
-      <p class="muted small">🎩 <strong>Organizátor</strong> (nepovinné) pripravuje a čísluje šaláty, takže vie, čí je ktorý. Hodnotí normálne, ale autorov netipuje a v tabuľke tipovania nie je.<br>🚫 <strong>Nekoštuje</strong> (nepovinné): priniesol šalát, ale sám nehodnotí ani netipuje. Nie je v zozname na prihlásenie, jeho šalát sa hodnotí a tipuje normálne. Keďže mu chýba vynechaná vlastná známka, odpočíta sa mu jedna priemerná známka, aby mal rovnaký počet hodnotení ako ostatní.</p>
+      <p class="muted small">🎩 <strong>Organizátor</strong> (nepovinné) pripravuje a čísluje šaláty, takže vie, čí je ktorý. Hodnotí normálne, ale autorov netipuje a v tabuľke tipovania nie je.<br>🚫 <strong>Nekoštuje</strong> (nepovinné): priniesol šalát, ale sám nehodnotí ani netipuje. Nie je v zozname na prihlásenie, jeho šalát sa hodnotí a tipuje normálne.</p>
       <button class="secondary" id="spAdd" style="margin-top:10px">+ Pridať diváka</button>
       <button id="edSave" class="big" style="margin-top:16px">Uložiť hráčov a divákov</button>
       ${meta.status !== 'setup' ? '<p class="small muted">Pozor: súťaž už beží. Odstránením hráča sa zmažú aj jeho známky.</p>' : ''}`;

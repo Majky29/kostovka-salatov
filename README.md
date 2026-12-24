@@ -8,7 +8,8 @@ odhaľuje poradie od posledného miesta až po víťaza.
 - Organizátor zadá hráčov (tých, čo priniesli šalát) a číslo ich šalátu.
 - Divákov (hodnotia, ale šalát nepriniesli) zadáva organizátor v admine. Ich hlas má rovnakú váhu.
 - Hráča alebo diváka možno v admine označiť ako **organizátora** (nepovinné). Je to ten, kto šaláty pripravuje a čísluje, preto vie, čí je ktorý: hodnotí normálne, ale netipuje autorov a v tabuľke tipovania nie je. V admine má pri mene 🎩.
-- Hodnotí sa aj vlastný šalát (pre zábavu), do bodov sa však nepočíta. V celkovom prehľade je farebne zvýraznený.
+- Hodnotí sa aj vlastný šalát a známka sa počíta. Každému šalátu sa potom škrtne jedna najvyššia a jedna najnižšia známka, takže každý šalát má rovnaký počet započítaných známok. V celkovom prehľade sú škrtnuté známky prečiarknuté.
+- 🚫 **Nekoštuje** (voľba pri hráčovi v admine): priniesol šalát, ale nehodnotí ani netipuje. Nie je v zozname na prihlásenie, jeho šalát sa hodnotí normálne.
 - Hráč ohodnotí všetky šaláty a hodnotenie **odošle** (s potvrdením). Odoslané hodnotenie platí a nedá sa zmeniť.
 - Poradie mien na úvodnej stránke je pri každom načítaní náhodné.
 - Stav každého mena ukazuje **semafor** (rovnako na úvodnej stránke aj na televízore): 🟢 môže sa pripojiť, 🟠 práve hodnotí, 🔴 odoslal. Televízor počas hodnotenia ukazuje mená v týchto troch skupinách.

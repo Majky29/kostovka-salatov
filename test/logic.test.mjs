@@ -93,9 +93,10 @@ r = await call('GET', '/admin/state', null, A);
 const res = r.data.results;
 // Remíza 24: Jana má desiatku, Mario nie -> Jana 2. miesto
 assert.deepEqual(res.map((x) => [x.place, x.saladNum, x.author, x.total, x.max]),
-  [[1, 3, 'Peter', 25, 10], [2, 2, 'Jana', 24, 10], [3, 1, 'Mario', 24, 9]]);
-assert.deepEqual(res.map((x) => x.min), [7, 6, 7]);
-assert.deepEqual(r.data.matrix.salads.map((x) => [x.saladNum, x.total]), [[1, 24], [2, 24], [3, 25]]);
+  [[1, 3, 'Peter', 18, 10], [2, 1, 'Mario', 15, 9], [3, 2, 'Jana', 14, 10]]);
+assert.deepEqual(res.map((x) => x.min), [7, 1, 1]);
+// počíta sa aj vlastná známka, škrtá sa najvyššia a najnižšia: č.1 = 1,9,7,8 -> 7+8 = 15
+assert.deepEqual(r.data.matrix.salads.map((x) => [x.saladNum, x.total]), [[1, 15], [2, 14], [3, 18]]);
 assert.deepEqual(r.data.matrix.rows.map((x) => x.name), ['Mario', 'Jana', 'Peter', 'Babka']);
 assert.deepEqual(r.data.matrix.rows[3].scores, { 1: 8, 2: 6, 3: 10 });
 assert.equal(r.data.matrix.rows[0].scores[1], 1, 'vlastná známka je v prehľade');
@@ -103,7 +104,7 @@ assert.equal(r.data.matrix.rows[0].scores[1], 1, 'vlastná známka je v prehľad
 // Postupné odhalenie na televízore
 await call('POST', '/reveal', { step: 1 });
 r = await call('GET', '/state');
-assert.deepEqual(r.data.reveal.map((x) => [x.place, x.saladNum, x.author]), [[3, 1, 'Mario']]);
+assert.deepEqual(r.data.reveal.map((x) => [x.place, x.saladNum, x.author]), [[3, 2, 'Jana']]);
 assert.equal(r.data.matrix, null, 'prehľad až po odhalení víťaza');
 await call('POST', '/reveal', { step: 99 });
 r = await call('GET', '/state');
@@ -360,6 +361,6 @@ assert.deepEqual(r.data.settings, { confetti: true, fireworks: true, applause: f
   for (let i = 1; i <= 3; i++) await call('POST', '/reveal', { step: i });
   st = (await call('GET', '/state')).data;
   const tot = Object.fromEntries(st.reveal.map((r) => [r.saladNum, r.total]));
-  assert.deepEqual(tot, { 1: 7, 2: 8, 3: 7.5 }, 'šalát nekoštujúceho: (6+9) mínus jeden priemer = 7,5');
+  assert.deepEqual(tot, { 1: 12, 2: 13, 3: 15 }, 'pri 2 známkach sa nič neškrtá, vlastná sa počíta');
 }
 console.log('Všetky testy prešli ✓');

@@ -433,3 +433,5 @@ body.tv-mode .pod-salad { font-size: clamp(.8rem, 2.2vh, 1.1rem); }
 .cd-label { font-size: clamp(1.4rem, 5vh, 3rem); font-weight: 700; margin-bottom: 2vh; text-align: center; }
 .cd-num { font-size: clamp(8rem, 42vh, 26rem); font-weight: 900; line-height: 1; color: #ffd54a; text-shadow: 0 0 40px rgba(255, 213, 74, .55); animation: cdPop 1s ease-out both; }
 @keyframes cdPop { 0% { transform: scale(1.6); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(.85); opacity: .2; } }
+.mx td.mx-cut { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--muted); opacity: .6; }
+.mx-cut-key { display: inline-block; padding: 0 6px; text-decoration: line-through; color: var(--muted); }
